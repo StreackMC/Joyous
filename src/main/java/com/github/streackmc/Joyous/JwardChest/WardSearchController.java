@@ -384,7 +384,13 @@ public final class WardSearchController {
     return true;
   }
 
-  /** 放入前置检查（预览/开关） */
+  /**
+   * 放入前置检查（预览 / 开关 / 粗筛）
+   * <p>
+   * 粗筛阶段整箱都被占位玻璃板盖住，这时放进来的物品<b>玩家自己根本看不见</b>
+   * （下一帧刷新就把格子盖回去），而且会被顺手记成「已揭开」。所以这一步没结束之前直接拒绝，
+   * 让可做的操作和眼前的画面保持一致。
+   */
   private boolean checkPlaceAllowed(Player player, WardSession session) {
     if (session.preview()) {
       player.sendMessage(i18n.tr("jwardchest.container.preview_only"));
@@ -394,7 +400,23 @@ public final class WardSearchController {
       player.sendMessage(i18n.tr("jwardchest.container.place_disabled"));
       return false;
     }
+    if (isPrefiltering(player, session)) {
+      player.sendMessage(i18n.tr("jwardchest.container.prefilter_busy"));
+      return false;
+    }
     return true;
+  }
+
+  /**
+   * 该玩家是否还卡在粗筛阶段
+   * <p>
+   * 进度在搜索任务里（{@link Search#prefilterDone}），由 {@link #start} 在开任务时算好，
+   * 所以页面刚打开、第一帧还没跑的那一小段也能正确拦住。没有任务时（预览、不走动画、
+   * 已经搜完被 cancel）视为「不在粗筛」。
+   */
+  private boolean isPrefiltering(Player player, WardSession session) {
+    Search search = running.get(taskKey(session.key(), player.getUniqueId()));
+    return search != null && !search.prefilterDone;
   }
 
   /**
@@ -481,6 +503,11 @@ public final class WardSearchController {
     s.taskId = Bukkit.getScheduler()
         .runTaskTimer(Joyous.plugin, () -> tick(s), interval, interval)
         .getTaskId();
+  }
+
+  /** 搜索任务的键：一个会话 × 一个玩家（格式只在这里定义，免得两处拼得不一样） */
+  private static String taskKey(String sessionKey, UUID playerId) {
+    return sessionKey + "#" + playerId;
   }
 
   /** 取消某玩家当前的任务（关闭容器时调用） */
@@ -797,7 +824,7 @@ public final class WardSearchController {
     }
 
     String taskKey() {
-      return sessionKey + "#" + playerId;
+      return WardSearchController.taskKey(sessionKey, playerId);
     }
   }
 }

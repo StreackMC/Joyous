@@ -45,6 +45,7 @@
    - transact()=加锁→校验改→解锁→落库→派发，落库失败必须回滚内存；刷新只由 /jc reset* 或会话过期；关服先 setEvictionListener(null) 再 clear
    - 品质跟物品走 PDC joyous:jc_rarity，读不到用 fallback-rarity；item_model+custom_model_data.strings=[品质,状态]，item-model 默认留空
    - ⚠️ WardDistribution.pick() 必须 floor(shaped*(span+1))，round 使两端概率减半；改完待选物品 module.invalidate(id)
+   - 粗筛（prefilter）期间**拒绝放入**：checkPlaceAllowed 读搜索任务的 prefilterDone（`taskKey = sessionKey#uuid`），否则物品被占位玻璃盖住、还顺手记成「已揭开」
 10. JSell 见专节
 
 ## JSell 要点
@@ -58,6 +59,14 @@
 - 分组设置 SellGroupSettings 写组文件顶层 display/unit.name/economy.commands/economy.decimals，全可空 null=继承；default 组 canOverride()==false；读用 getSection 再取子键，写前 remove 整段重刷；只有设置没条目的组也出现在 groups()；展示名 store.label(group) 唯一出口
 - 付款按生效配置聚合 Payout(commands,unit,decimals) 当 key，无覆写时所有组共享→只发一次钱；单位 CONF.unitName/decimals/economyCommands(group)，跨组用全局，界面逐组列小计
 - GUI 6×9；管理列表 SLOT_GROUP=52 循环、Shift+左键→分组列表；分组列表左键筛选、右键管理员→设置页；详情 3=分组/5=折损；取消事件改光标要 runTask 延后；改列表后 store.flush()
+
+## 关闭语义（chestui）
+- `GuiRouter.onClose` 是 MONITOR，判定只有「holder 是我的 + visible==page + VISIBLE」→ `ctx.close()`；
+  ⚠️ **`event.getReason()` 从不读取**，所以 PLAYER / PLUGIN / OPEN_NEW / DEATH / TELEPORT / CANT_USE 全部塌缩成 `DetachReasonEnum.CLOSED`
+- 消费端只拿得到 7 个粗粒度原因；`CLOSED` 同时覆盖「玩家 Esc」「别的插件关界面」「我们自己调 ctx.close()」，无法区分
+- `detach()` 在调 onDetach **之前**就把状态置 DETACHED 并清空 visible → 钩子里 `ctx.state()` 恒 DETACHED、`PageArbiter.visible()` 恒 null，现场探不出来
+- ⚠️ `close()` 结尾会 `requestDrain()`：若下面压着挂起页，**下一 tick 会把父页重新 openInventory**，可能顶掉第三方刚打开的界面
+- 断线通常表现为 `QUIT`（PlayerQuitEvent 先 clear），随后到达的 close(DISCONNECT) 因 visible 已空被忽略
 
 ## 共享交互层 utils/interact
 - 不放 StreackLib（核心零 org.bukkit）；包 interact/.chestui/.input；命名 接口 I/抽象 Abstract/枚举 Enum
