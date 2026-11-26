@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.github.streackmc.Joyous.utils.jlogger;
 
 /**
- * 传输无关的桥接会话（V1 §5 / §6 的 Java 实现）。
+ * 传输无关的桥接会话（V3 的 Java 实现）。
  * <p>
  * 本类只管协议语义：握手状态机、请求/响应按 id 关联、事件派发、心跳探活；
  * 它不认识底层是 UDS 还是 HTTP —— 与传输层只有两个回调：
@@ -511,8 +511,8 @@ public class BridgeSession {
       return "协议名不匹配（对端为 " + str(frame.get("protocol")) + "，本端要求 " + BridgeProtocol.PROTOCOL_NAME + "）";
     }
     Long v = asLong(frame.get("v"));
-    if (v == null || v != BridgeProtocol.PROTOCOL_VERSION) {
-      return "协议主版本不匹配（对端为 " + str(frame.get("v")) + "，本端为 " + BridgeProtocol.PROTOCOL_VERSION + "）";
+    if (v == null || v < BridgeProtocol.PROTOCOL_VERSION) {
+      return "协议主版本过低（对端为 " + str(frame.get("v")) + "，本端要求 >= " + BridgeProtocol.PROTOCOL_VERSION + "）";
     }
     if (!peerRoleExpected.equals(str(frame.get("role")))) {
       return "对端角色不是 " + peerRoleExpected + "（对端自称 " + str(frame.get("role")) + "）";

@@ -37,7 +37,7 @@
 4. PlayerTitle 称号（占位符+权限）；5. Mails 关服邮件（SMail）
 6. EnvExport 环境变量 KV；setEnv 直接 putString(key)，键来自占位符→深度不受控
 7. Restarter 计划重启/内存检测/假人恢复；⚠️ 2026-10-05 审计 4 个 P0 详见 2026-10-05.md
-8. Neonaic 桥接 Neonai-Connector+群服互联；bridge/ JSON+LF 分帧/握手/心跳，UDS+HTTP 双通道，插件是监听端不主动重连；绑定码 MC 取→聊天侧 /joyous:bind 认领，关联权威在 Neonaic；docs/neonaic/ 在 .gitignore
+8. Neonaic 桥接（协议 V3，仅 UDS）：bridge/ JSON+LF/握手/心跳，Joyous 监听、Neonaic 拨入并重拨；只有 chat.publish（每条玩家聊天原样上交，reply 非空才渲染）+ chat.toMc（public 广播/private 定向）+ status.query；命令/AI/身份绑定全在 Neonaic 侧，本端无 identity.*、无 HTTP；请求超时建议 60s；docs/neonaic/ 在 .gitignore
 9. JwardChest 战利品箱 /jwardchest(/jc)，绑定写区块 PDC，设置落 profiles.yml
    - 珍稀度声明式（rarities 一档一条，声明序即强度；WardRarity equals 按 id/compareTo 按 index，改 id=换档）；预设代号=预设组名；组键 URL 安全 Base64
    - WardProfile 只走两段路径+扁平 map（profiles.<uuid>+putSection），保持不动

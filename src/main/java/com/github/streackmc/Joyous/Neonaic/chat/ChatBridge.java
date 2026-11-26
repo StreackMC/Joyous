@@ -1,0 +1,167 @@
+package com.github.streackmc.Joyous.Neonaic.chat;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+import com.github.streackmc.Joyous.Joyous;
+import com.github.streackmc.Joyous.Neonaic.NeonaicConfig;
+import com.github.streackmc.Joyous.Neonaic.bridge.NeonaicBridge;
+import com.github.streackmc.Joyous.utils.jlogger;
+
+import net.kyori.adventure.text.Component;
+
+/**
+ * V3 聊天桥：本端只做两件事。
+ * <ul>
+ *   <li>{@code chat.publish} —— 把玩家聊天原样交给 Neonaic 内核，收到 {@code reply} 后渲染；</li>
+ *   <li>{@code chat.toMc} —— 把内核发来的消息渲染进 MC（公屏或私聊）。</li>
+ * </ul>
+ * 命令解析、AI 判定与身份识别全部在 Neonaic 侧完成，本端不预判「该不该回话」。
+ *
+ * @since 0.4.1
+ */
+public class ChatBridge {
+
+  private final NeonaicConfig config;
+  private final NeonaicBridge bridge;
+  private final Supplier<String> name;
+  private final Supplier<String> subname;
+
+  public ChatBridge(NeonaicConfig config, NeonaicBridge bridge,
+      Supplier<String> name, Supplier<String> subname) {
+    this.config = config;
+    this.bridge = bridge;
+    this.name = name;
+    this.subname = subname;
+  }
+
+  // ---- from-mc：chat.publish ----
+
+  /**
+   * 把一条玩家聊天交给内核。
+   * <p>
+   * 只发聊天（MC 命令已被服务端消费），不解析前缀、不判断 @；
+   * 应答里的 {@code reply} 非空才渲染，{@code null} 表示什么都不显示。
+   */
+  public void publishFromMc(Player player, String plainMessage) {
+    if (!bridge.udsReady()) return; // 未握手时直接丢弃；Neonaic 会自行重拨
+
+    Map<String, Object> payload = new LinkedHashMap<>();
+    Map<String, Object> sender = new LinkedHashMap<>();
+    sender.put("uuid", player.getUniqueId().toString());
+    sender.put("name", player.getName());
+    payload.put("sender", sender);
+    payload.put("message", plainMessage);
+    payload.put("channel", "global");
+    payload.put("ts", System.currentTimeMillis());
+
+    bridge.chatPublish(payload).whenComplete((resp, err) -> {
+      if (err != null) {
+        jlogger.debug("[Neonaic] chat.publish 失败：%s", err.getLocalizedMessage());
+        return;
+      }
+      if (resp == null) return;
+
+      Object replyObj = resp.get("reply");
+      if (replyObj == null) return; // null = 不要显示任何东西
+      String reply = String.valueOf(replyObj);
+      if (reply.isBlank()) return;
+
+      String botName = name.get();
+      String botSub = subname.get();
+      schedule(() -> {
+        Component component = ChatMessageRenderer.render(null, config.publicMsg(), reply,
+            botName, botSub, "", "", config.publicCover(),
+            config.publicClickCmd(), config.publicClickArg());
+        Bukkit.broadcast(component);
+      });
+    });
+  }
+
+  // ---- to-mc：chat.toMc ----
+
+  /** 处理 Neonaic 的 {@code chat.toMc} 请求 */
+  public Map<String, Object> toMc(Map<String, Object> payload) {
+    Map<String, Object> result = new LinkedHashMap<>();
+    String message = str(payload.get("message"), "");
+    String visibility = str(payload.get("visibility"), "public");
+    if (message.isBlank()) {
+      result.put("rendered", false);
+      return result;
+    }
+
+    Map<String, Object> target = asMap(payload.get("target"));
+    boolean isPrivate = "private".equalsIgnoreCase(visibility)
+        && target != null && "user".equalsIgnoreCase(str(target.get("kind"), "user"));
+
+    if (isPrivate) {
+      Player receiver = resolvePlayer(target);
+      if (receiver == null) {
+        // 玩家离线：收到了但没能渲染，不是协议错误
+        result.put("rendered", false);
+        result.put("visibility", "private");
+        return result;
+      }
+      String botName = name.get();
+      String botSub = subname.get();
+      schedule(() -> {
+        Component component = ChatMessageRenderer.render(receiver, config.privateMsg(), message,
+            botName, botSub, "", "", config.privateCover(),
+            config.privateClickCmd(), config.privateClickArg());
+        receiver.sendMessage(component);
+      });
+      result.put("rendered", true);
+      result.put("visibility", "private");
+      return result;
+    }
+
+    String botName = name.get();
+    String botSub = subname.get();
+    schedule(() -> {
+      Component component = ChatMessageRenderer.render(null, config.publicMsg(), message,
+          botName, botSub, "", "", config.publicCover(),
+          config.publicClickCmd(), config.publicClickArg());
+      Bukkit.broadcast(component);
+    });
+    result.put("rendered", true);
+    result.put("visibility", "public");
+    return result;
+  }
+
+  // ---- 内部 ----
+
+  /** 把 {@code target} 解析为在线玩家：优先 UUID，其次按名字 */
+  private static Player resolvePlayer(Map<String, Object> target) {
+    if (target == null) return null;
+    String id = str(target.get("id"), "");
+    if (id.isBlank()) return null;
+    try {
+      Player byUuid = Bukkit.getPlayer(UUID.fromString(id));
+      if (byUuid != null) return byUuid;
+    } catch (IllegalArgumentException ignored) {
+      // 不是 UUID，退化为按名字查找
+    }
+    return Bukkit.getPlayerExact(id);
+  }
+
+  private static void schedule(Runnable task) {
+    if (!Joyous.plugin.isEnabled()) return;
+    Bukkit.getScheduler().runTask(Joyous.plugin, task);
+  }
+
+  private static String str(Object o, String def) {
+    if (o == null) return def;
+    String s = String.valueOf(o);
+    return s.isBlank() ? def : s;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> asMap(Object o) {
+    return (o instanceof Map<?, ?> m) ? (Map<String, Object>) m : null;
+  }
+}

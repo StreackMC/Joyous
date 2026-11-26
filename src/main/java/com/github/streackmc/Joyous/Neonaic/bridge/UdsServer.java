@@ -29,8 +29,8 @@ import com.github.streackmc.Joyous.utils.jlogger;
  * <ul>
  *   <li>平台差异只在「端点解析」这一处（{@link #isSupported()} / 绑定地址）；</li>
  *   <li>本类**拥有**套接字文件：启动前清理陈旧文件、关闭时删除自己创建的文件；</li>
- *   <li>Windows 上 Java 不支持 {@code AF_UNIX} 的命名管道语义，此时 {@link #isSupported()}
- *       返回 false，上层应回退到 HTTP 模式。</li>
+ *   <li>V3 仅支持 UDS：平台不支持 {@code AF_UNIX} 时 {@link #isSupported()} 返回 false，
+ *       上层应直接报错（不再回退 HTTP）。</li>
  * </ul>
  *
  * @since 0.3.0
@@ -74,7 +74,7 @@ public class UdsServer {
   public void start() throws IOException {
     if (running) return;
     if (!isSupported()) {
-      throw new IOException("当前平台不支持 AF_UNIX（请改用 HTTP 模式，或由插件侧提供命名管道实现）");
+      throw new IOException("当前平台不支持 AF_UNIX，无法以 UDS 模式启动（Joyous V3 仅支持 UDS）");
     }
 
     // 本端拥有该套接字文件：清理上次异常退出留下的陈旧文件

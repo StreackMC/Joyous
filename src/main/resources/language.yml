@@ -136,32 +136,6 @@ restarter:
       list-empty: "&7当前假人恢复列表为空。"
       list: "&a假人恢复列表 (&f%d&a)：&f%s"
 
-neonaic:
-  bind:
-    disabled: "&c身份绑定功能未启用。"
-    bridge-not-ready: "&c无法连接到 Neonaic 服务，请稍后再试。"
-    # 参数：剩余分钟数
-    code-issued: "&a已生成绑定代码，有效期 &f%d &a分钟。请在对应聊天平台的 Neonaic 处执行命令："
-    # 参数：代码
-    code-line: "&f&n/joyous:bind %s"
-    code-copy-hover: "&7点击以复制"
-    claimed: "&a你的聊天身份已成功绑定。"
-    unbound: "&a✓ 已解除你的聊天身份绑定。"
-    unbind-none: "&a✓ 你当前没有绑定任何聊天身份。"
-    # 参数：原因
-    unbind-failed: "&c解绑失败：%s"
-    # 参数：剩余秒数
-    rate-limited: "&e请求过于频繁，请 &f%s &e秒后再试。"
-    # 参数：原因
-    request-failed: "&c无法生成绑定代码：%s"
-  admin:
-    # 参数：profile、chatId
-    bind-success: "&a已绑定身份：&f%s&7 ←→ &f%s"
-    # 参数：profile
-    bind-incomplete: "&e绑定未完成，校验码可能错误：&f%s"
-    # 参数：原因
-    bind-failed: "&c绑定失败：%s"
-      
 jwardchest:
   editor:
     gui_title: "&7编辑战利品容器"
