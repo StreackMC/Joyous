@@ -14,6 +14,7 @@ import com.github.streackmc.Joyous.JStatusAPI.WebStatusAPI;
 import com.github.streackmc.Joyous.Neonaic.bridge.BridgeException;
 import com.github.streackmc.Joyous.Neonaic.bridge.BridgeProtocol;
 import com.github.streackmc.Joyous.Neonaic.bridge.NeonaicBridge;
+import com.github.streackmc.Joyous.Neonaic.chat.AskCommand;
 import com.github.streackmc.Joyous.Neonaic.chat.ChatBridge;
 import com.github.streackmc.Joyous.Neonaic.chat.ChatListener;
 import com.github.streackmc.Joyous.utils.jlogger;
@@ -102,6 +103,9 @@ public class NeonaicSubsystem extends JoyousModel {
 
     // 7. 命令
     new NeonaicCommand(this).register();
+    if (config.askEnabled()) {
+      new AskCommand(this).register();
+    }
 
     INSTANCE = this;
 
@@ -198,6 +202,26 @@ public class NeonaicSubsystem extends JoyousModel {
     return resolvedSubname();
   }
 
+  /** 聊天桥实例（模块启用期间非 null） */
+  public ChatBridge chatBridge() {
+    return chatBridge;
+  }
+
+  /**
+   * {@code /ask} 用来触发 Neonaic 的 @ 名。
+   * <p>
+   * 优先级：配置 {@code ask.mention} → 对端握手带来的 Bot 名（最可靠）→
+   * 配置 {@code name} → 对端副名 → 配置 {@code subname}；都没有则返回空串。
+   */
+  public String askMention() {
+    if (config != null && hasText(config.askMention())) return config.askMention().trim();
+    if (hasText(peerName)) return peerName.trim();
+    if (config != null && hasText(config.name())) return config.name().trim();
+    if (hasText(peerSubname)) return peerSubname.trim();
+    if (config != null && hasText(config.subname())) return config.subname().trim();
+    return "";
+  }
+
   /** 模块配置（只读访问，供命令层读取命令名/别名等） */
   public NeonaicConfig config() {
     return config;
@@ -222,6 +246,11 @@ public class NeonaicSubsystem extends JoyousModel {
       lines.add("&7· 对端：&c未连接");
     }
     lines.add("&7· Bot 名：&f" + resolvedName() + " &7副名：&f" + resolvedSubname());
+    if (config.askEnabled()) {
+      String mention = askMention();
+      lines.add("&7· 私聊提问：&f/" + config.askCommand() + " &7(@ 名：&f"
+          + (mention.isBlank() ? "&c未确定" : mention) + "&7)");
+    }
     return lines;
   }
 

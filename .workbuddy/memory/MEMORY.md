@@ -38,6 +38,8 @@
 6. EnvExport 环境变量 KV；setEnv 直接 putString(key)，键来自占位符→深度不受控
 7. Restarter 计划重启/内存检测/假人恢复；⚠️ 2026-10-05 审计 4 个 P0 详见 2026-10-05.md
 8. Neonaic 桥接（协议 V3，仅 UDS）：bridge/ JSON+LF/握手/心跳，Joyous 监听、Neonaic 拨入并重拨；只有 chat.publish（每条玩家聊天原样上交，reply 非空才渲染）+ chat.toMc（public 广播/private 定向）+ status.query；命令/AI/身份绑定全在 Neonaic 侧，本端无 identity.*、无 HTTP；请求超时建议 60s；docs/neonaic/ 在 .gitignore
+   - 换行必须「一行一条聊天消息」：`\n` 在聊天组件里不换行，出口一律走 `ChatMessageRenderer.renderLines`（compact 后按换行切叶子）
+   - `/ask` = 私聊版 @Bot：拼 `@<mention> 问题` 交 chat.publish，reply 用 private-msg 只回提问者；mention 由 `NeonaicSubsystem.askMention()` 统一解析（config.ask.mention → 对端 Bot 名 → name → subname）
 9. JwardChest 战利品箱 /jwardchest(/jc)，绑定写区块 PDC，设置落 profiles.yml
    - 珍稀度声明式（rarities 一档一条，声明序即强度；WardRarity equals 按 id/compareTo 按 index，改 id=换档）；预设代号=预设组名；组键 URL 安全 Base64
    - WardProfile 只走两段路径+扁平 map（profiles.<uuid>+putSection），保持不动

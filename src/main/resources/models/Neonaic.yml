@@ -39,6 +39,16 @@ private-click:
   cmd: "none"
   arg: ""
 
+## /ask：等价于在公屏 @Bot 提问，但回复只发给提问者（用上面的 private-msg 渲染）
+ask:
+  ## 是否注册该命令
+  enabled: true
+  ## 命令名（不含斜杠，仅 [a-z0-9_-]，最长 32）
+  command: "ask"
+  ## 用来触发 Neonaic 的 @ 名；留空则依次取对端 Bot 名 / name / subname
+  # 只有当显示名和 Neonaic 认的 Bot 名不一致时才需要填这里
+  mention: ""
+
 ## Neonaic 如何与本插件通信（V3 仅支持 UDS）
 # 本插件创建并监听套接字，Neonaic 主动连接；断线由 Neonaic 重拨。
 connect:

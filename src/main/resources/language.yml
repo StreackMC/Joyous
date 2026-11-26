@@ -570,3 +570,13 @@ jsell:
     value_bad_item: "&c未知的物品 ID：&f%s"
     value_removed_hint: "&e这件物品当前处于「已移除」状态，点下面的「恢复到价值列表」才会重新上架。"
     group_missing: "&c没有名为 &f%s &c的分组（先用 /sellset all 看一眼现有分组）。"
+
+neonaic:
+  ask:
+    player-only: "&c只有玩家可以使用该命令。"
+    # 参数：命令名
+    usage: "&e用法：/%s <问题>"
+    bridge-not-ready: "&cNeonaic 尚未连接，暂时无法提问（可稍后再试，或用 /neonaic status 查看）。"
+    no-mention: "&c未取到 Bot 名，无法触发回复。请在 models/Neonaic.yml 里填写 name 或 ask.mention。"
+    # 参数：@ 到的 Bot 名
+    pending: "&7已向 &f%s &7提问，回复只会显示给你…"

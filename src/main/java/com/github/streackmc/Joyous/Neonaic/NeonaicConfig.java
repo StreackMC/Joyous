@@ -65,6 +65,23 @@ public class NeonaicConfig {
     return conf.getString("private-click.arg", "");
   }
 
+  // ---- 私聊提问（/ask） ----
+
+  /** 是否注册 {@code /ask}（等价于公屏 @Bot，但回复只给自己） */
+  public boolean askEnabled() {
+    return conf.getBoolean("ask.enabled", true);
+  }
+
+  /** 命令名（不含斜杠），非法时调用方回退到 {@code ask} */
+  public String askCommand() {
+    return conf.getString("ask.command", "ask");
+  }
+
+  /** 触发 Neonaic 的 @ 名；留空则依次取对端 Bot 名 / name / subname */
+  public String askMention() {
+    return conf.getString("ask.mention", "");
+  }
+
   // ---- 通信（UDS） ----
 
   /** UDS 套接字路径（本端创建并监听，Neonaic 主动拨入） */

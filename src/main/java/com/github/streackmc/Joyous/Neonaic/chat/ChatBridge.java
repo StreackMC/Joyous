@@ -3,6 +3,7 @@ package com.github.streackmc.Joyous.Neonaic.chat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.bukkit.Bukkit;
@@ -19,8 +20,11 @@ import net.kyori.adventure.text.Component;
  * V3 聊天桥：本端只做两件事。
  * <ul>
  *   <li>{@code chat.publish} —— 把玩家聊天原样交给 Neonaic 内核，收到 {@code reply} 后渲染；</li>
- *   <li>{@code chat.toMc} —— 把内核发来的消息渲染进 MC（公屏或私聊）。</li>
+ *   <li>{@code chat.toMc} —— 把内核发来的消息渲染进 MC（公屏或私聊）；</li>
+ *   <li>{@code /ask} —— 与公屏 {@code @Bot} 等效，但回复只回给提问者。</li>
  * </ul>
+ * 消息里的换行会拆成多条聊天消息逐行发送（MC 聊天一条只占一行，
+ * 文本中的 {@code \n} 不会自行换行）。
  * 命令解析、AI 判定与身份识别全部在 Neonaic 侧完成，本端不预判「该不该回话」。
  *
  * @since 0.4.1
@@ -49,6 +53,23 @@ public class ChatBridge {
    * 应答里的 {@code reply} 非空才渲染，{@code null} 表示什么都不显示。
    */
   public void publishFromMc(Player player, String plainMessage) {
+    publish(player, plainMessage, this::broadcastToAll);
+  }
+
+  /**
+   * 私聊提问：等价于在公屏 {@code @Bot 问题}，但回复只发给提问者。
+   * <p>
+   * Neonaic 只认 {@code @} 命中，所以这里显式拼上 {@code @mention}；
+   * 回执（及其换行）由本端渲染给 {@code player} 一人。
+   *
+   * @param mention 触发 Neonaic 的 @ 名（不能为空）
+   */
+  public void ask(Player player, String mention, String question) {
+    publish(player, "@" + mention + " " + question, reply -> sendTo(player, reply));
+  }
+
+  /** 发出 {@code chat.publish}，应答文本交给 {@code replySink} 渲染 */
+  private void publish(Player player, String text, Consumer<String> replySink) {
     if (!bridge.udsReady()) return; // 未握手时直接丢弃；Neonaic 会自行重拨
 
     Map<String, Object> payload = new LinkedHashMap<>();
@@ -56,7 +77,7 @@ public class ChatBridge {
     sender.put("uuid", player.getUniqueId().toString());
     sender.put("name", player.getName());
     payload.put("sender", sender);
-    payload.put("message", plainMessage);
+    payload.put("message", text);
     payload.put("channel", "global");
     payload.put("ts", System.currentTimeMillis());
 
@@ -72,14 +93,7 @@ public class ChatBridge {
       String reply = String.valueOf(replyObj);
       if (reply.isBlank()) return;
 
-      String botName = name.get();
-      String botSub = subname.get();
-      schedule(() -> {
-        Component component = ChatMessageRenderer.render(null, config.publicMsg(), reply,
-            botName, botSub, "", "", config.publicCover(),
-            config.publicClickCmd(), config.publicClickArg());
-        Bukkit.broadcast(component);
-      });
+      replySink.accept(reply);
     });
   }
 
@@ -107,30 +121,45 @@ public class ChatBridge {
         result.put("visibility", "private");
         return result;
       }
-      String botName = name.get();
-      String botSub = subname.get();
-      schedule(() -> {
-        Component component = ChatMessageRenderer.render(receiver, config.privateMsg(), message,
-            botName, botSub, "", "", config.privateCover(),
-            config.privateClickCmd(), config.privateClickArg());
-        receiver.sendMessage(component);
-      });
+      sendTo(receiver, message);
       result.put("rendered", true);
       result.put("visibility", "private");
       return result;
     }
 
-    String botName = name.get();
-    String botSub = subname.get();
-    schedule(() -> {
-      Component component = ChatMessageRenderer.render(null, config.publicMsg(), message,
-          botName, botSub, "", "", config.publicCover(),
-          config.publicClickCmd(), config.publicClickArg());
-      Bukkit.broadcast(component);
-    });
+    broadcastToAll(message);
     result.put("rendered", true);
     result.put("visibility", "public");
     return result;
+  }
+
+  // ---- 渲染出口（按行发送：MC 聊天一行一条消息） ----
+
+  /** 公屏逐行广播（{@code public-*} 格式） */
+  private void broadcastToAll(String text) {
+    String botName = name.get();
+    String botSub = subname.get();
+    schedule(() -> {
+      for (Component line : ChatMessageRenderer.renderLines(null, config.publicMsg(), text,
+          botName, botSub, "", "", config.publicCover(),
+          config.publicClickCmd(), config.publicClickArg())) {
+        Bukkit.broadcast(line);
+      }
+    });
+  }
+
+  /** 只发给一名玩家（{@code private-*} 格式）；玩家离线则丢弃 */
+  private void sendTo(Player receiver, String text) {
+    String botName = name.get();
+    String botSub = subname.get();
+    schedule(() -> {
+      if (!receiver.isOnline()) return;
+      for (Component line : ChatMessageRenderer.renderLines(receiver, config.privateMsg(), text,
+          botName, botSub, "", "", config.privateCover(),
+          config.privateClickCmd(), config.privateClickArg())) {
+        receiver.sendMessage(line);
+      }
+    });
   }
 
   // ---- 内部 ----
