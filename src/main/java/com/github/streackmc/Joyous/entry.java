@@ -13,6 +13,7 @@ import com.github.streackmc.Joyous.Common.CommonMain;
 import com.github.streackmc.Joyous.Entroprix.EntroprixMain;
 import com.github.streackmc.Joyous.EnvExport.EnvExport;
 import com.github.streackmc.Joyous.JMenu.JMenuMain;
+import com.github.streackmc.Joyous.JRedeem.JRedeemMain;
 import com.github.streackmc.Joyous.JSell.JSellMain;
 import com.github.streackmc.Joyous.JStatusAPI.JStatusAPIMain;
 import com.github.streackmc.Joyous.JwardChest.JwardChestMain;
@@ -50,6 +51,7 @@ public class entry extends JavaPlugin {
       addModel(new EnvExport());
       addModel(new PlayerTitleMain());
       addModel(new JMenuMain());
+      addModel(new JRedeemMain());
       addModel(new MailsMain());
       addModel(new RestarterMain());
       addModel(new JwardChestMain());

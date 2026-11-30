@@ -42,7 +42,13 @@ public final class RewardItem {
   private final String name;
 
   public RewardItem(String id, int amount, @Nullable String name) {
-    this.id = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
+    String normalized = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
+    // 与 id() 的约定一致：对外只暴露不带命名空间的材质名，
+    // 否则没配 name 的物品在 lore 里会显示成 "minecraft:emerald"
+    if (normalized.startsWith("minecraft:")) {
+      normalized = normalized.substring("minecraft:".length());
+    }
+    this.id = normalized;
     this.amount = Math.max(1, amount);
     this.name = (name == null || name.isBlank()) ? null : name;
   }

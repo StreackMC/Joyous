@@ -1,0 +1,18 @@
+[
+  {
+    "cdk": "EXAMPLE-CODE",
+    "created": 0,
+    "expires": 0,
+    "rewards": {
+      "cmd": [],
+      "item": [
+        {
+          "id": "apple",
+          "amount": 3
+        }
+      ]
+    },
+    "max_fulfill": 1,
+    "has_fulfill": 0
+  }
+]

@@ -101,6 +101,18 @@ Entroprix:
   alias:
     - "gacha"
 
+## JRedeem（兑换码）模块
+# 玩家用 /jredeem <口令> 兑换，奖励结构与 Entroprix 一致（cmd + item），但直接发放、不做展示
+# 参见 models/CDKs.json
+JRedeem:
+  ## 是否启用
+  # * 不支持热重载
+  enabled: true
+  ## 命令别名
+  # 默认命令为 /jredeem
+  alias:
+    - "cdk"
+
 ## PlayerTitle 模块
 # 一个十分轻量、轻量过头的玩家称号系统，基本原理是提供一个 Placeholder ，传入时判断玩家偏好来返回对应称号，并通过权限来控制是否拥有所有权。
 # 参见 models/playerTitles.yml 来添加称号

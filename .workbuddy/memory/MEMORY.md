@@ -49,6 +49,7 @@
    - ⚠️ WardDistribution.pick() 必须 floor(shaped*(span+1))，round 使两端概率减半；改完待选物品 module.invalidate(id)
    - 粗筛（prefilter）期间**拒绝放入**：checkPlaceAllowed 读搜索任务的 prefilterDone（`taskKey = sessionKey#uuid`），否则物品被占位玻璃盖住、还顺手记成「已揭开」
 10. JSell 见专节
+11. JRedeem 兑换码 `/jredeem`(别名 cdk)：数据 `models/CDKs.json`（数组），奖励结构同 Entroprix（cmd+item，复用 `Entroprix.RewardItem`），**无进度弹窗、无搜索弹窗、直接发放**；口令大小写不敏感，规则=非空白/非控制符/≤64，未指定时生成全大写 UUID v4；兑换**先扣次数落库成功再发放**（宁可少发不重复）；载入失败（含顶层非数组）标记 loadFailed 并**拒绝写入**，防止空表覆盖损坏文件；`expires<=0` 永久、`max_fulfill<0` 不限
 
 ## JSell 要点
 - 命令 /jsell(gui|hand|inv|all)、/jsellworth、/jsellset；权限 joyous.commands.jsell*、joyous.jsell.admin、joyous.jsell.group.<组>.{sellable,viewable}（默认 true，动态注册，兼定价门槛）
