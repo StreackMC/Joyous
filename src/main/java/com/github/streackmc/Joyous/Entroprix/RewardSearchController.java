@@ -55,10 +55,7 @@ public final class RewardSearchController {
       }
       PendingRewards.put(player.getUniqueId(), sessionId, items);
     }
-    // 正式结果用 INSERT（不打断玩家手上的界面，等他忙完再看）；
-    // 编辑器里的预览用 INSTANT（编辑页被挂起，关掉预览自动回来）
-    PageArbiter.get().open(player, new RewardSearchPage(rewards, preview, sessionId),
-        preview ? PagePriorityEnum.INSTANT : PagePriorityEnum.INSERT);
+    PageArbiter.get().open(player, new RewardSearchPage(rewards, preview, sessionId), PagePriorityEnum.INSTANT);
   }
 
   /**
