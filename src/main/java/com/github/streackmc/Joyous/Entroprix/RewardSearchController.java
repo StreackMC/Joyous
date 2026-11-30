@@ -1,6 +1,7 @@
 package com.github.streackmc.Joyous.Entroprix;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,16 +47,34 @@ public final class RewardSearchController {
     if (player == null || rewards == null || rewards.isEmpty()) {
       return;
     }
+    // 先定下展示顺序：后面写存档、展示、结算都按同一个列表来，避免顺序对不上
+    List<Reward> ordered = ordered(rewards);
     String sessionId = UUID.randomUUID().toString().substring(0, 8);
     if (!preview) {
-      List<ItemStack> items = flatten(rewards, player);
+      List<ItemStack> items = flatten(ordered, player);
       if (items.isEmpty()) {
         // 全是纯指令奖励：没有东西可展示，直接跑完
         return;
       }
       PendingRewards.put(player.getUniqueId(), sessionId, items);
     }
-    PageArbiter.get().open(player, new RewardSearchPage(rewards, preview, sessionId), PagePriorityEnum.INSTANT);
+    PageArbiter.get().open(player, new RewardSearchPage(ordered, preview, sessionId),
+        PagePriorityEnum.INSTANT);
+  }
+
+  /**
+   * 按 {@code display.chestui.auto-sort} 决定展示顺序
+   * <p>
+   * 开启时按档位从高到低排（大保底 → 小保底 → 普通），同档位保留抽出的先后顺序；
+   * 关闭时原样返回。排序只动展示顺序，发放内容与数量都不变。
+   */
+  private static List<Reward> ordered(List<Reward> rewards) {
+    if (!EntroprixConf.autoSort() || rewards.size() < 2) {
+      return rewards;
+    }
+    List<Reward> sorted = new ArrayList<>(rewards);
+    sorted.sort(Comparator.comparingInt((Reward reward) -> reward.kind().ordinal()).reversed());
+    return sorted;
   }
 
   /**

@@ -33,6 +33,22 @@ display:
     update-interval-ticks: 2
     title: "&b熵流流转产物"
 
+    # 展示顺序：开启后固定按「大保底 → 小保底 → 普通」排列。
+    # 只改弹窗里的排列顺序，发放的物品和数量都不变；同档位之间保持抽出的先后。
+    auto-sort: false
+
+    # 倒计时抖动：none（默认，用下面 kinds.*.search-seconds 的固定值）/ random
+    # random 时每个格子独立摇一次，搜索时长与紧急窗口各摇各的。
+    # none、null、留空以及任何认不出来的值都等同于 none（保持原来的表现）。
+    jitter-mode: none
+    # 抖动幅度上限，取值 0~1，配合 jitter-mode: random 使用。
+    # 约束为 |(抖动后 - 原) / 原| <= 该值，即原值上下各浮动这个比例。
+    # 例如原 1.5s、jitter-range 0.3 → 落在 1.05s ~ 1.95s。
+    # 搜索时长与 urgent-seconds 各自独立抖动，所以某一格的紧急窗口偶尔会盖住整段倒计时
+    # （一打开就是档位色），这是允许的观感差异，不是 bug。
+    # 0 或不写表示不抖动。
+    jitter-range: 0.3
+
     ## 占位物品（搜索中的玻璃板）
     # 键名与 JwardChest.placeholder 一致，资源包约定也一致：
     # 插件只写 item_model + custom_model_data.strings 两个字段，

@@ -33,6 +33,9 @@ import net.kyori.adventure.text.Component;
  *   第 6 行        上一页 / 关闭 / 下一页，其余为分隔条
  * </pre>
  * 每个奖励格在打开时就开始倒计时，倒计时长短由该奖励所属档位决定；走完就显示奖励图标。
+ * 打开 {@code display.chestui.jitter-mode: random} 后，每格的搜索时长与紧急窗口会在
+ * {@code jitter-range} 范围内各自独立抖动；{@code display.chestui.auto-sort} 则决定
+ * 进页面之前的排列顺序（大保底 → 小保底 → 普通）。
  * 占位物品（材质 / 文字颜色 / item_model）全部由 {@code display.chestui.placeholder} 与
  * {@code display.kinds.*} 声明，代码只决定「现在该用哪一档」。
  * <b>点击奖励格不做任何事</b>——奖励不看玩家点没点，关掉界面即视为全部领取。
@@ -60,7 +63,10 @@ final class RewardSearchPage extends AbstractGuiPage {
   private final String sessionId;
   private final boolean[] revealed;
   private final long[] endsAt;
+  /** 每格自己的揭晓时长（秒）：档位原值，可被 jitter-mode 抖动 */
   private final double[] durations;
+  /** 每格自己的紧急窗口（秒）：全局值，可被 jitter-mode 独立抖动 */
+  private final double[] urgentWindows;
 
   private int page;
   private int taskId = -1;
@@ -73,13 +79,16 @@ final class RewardSearchPage extends AbstractGuiPage {
     this.preview = preview;
     this.sessionId = sessionId;
     this.purpose = sessionId;
-    int size = rewards.size();
+    int size = this.rewards.size();
     this.revealed = new boolean[size];
     this.endsAt = new long[size];
     this.durations = new double[size];
+    this.urgentWindows = new double[size];
+    double urgent = EntroprixConf.urgentSeconds();
     for (int i = 0; i < size; i++) {
-      this.durations[i] = rewards.get(i).kind().searchSeconds();
-      this.endsAt[i] = 0L;
+      // 抖动每格各来一次，只在构造时算：恢复页面不会重新摇，免得倒计时忽长忽短
+      this.durations[i] = EntroprixConf.jitter(this.rewards.get(i).kind().searchSeconds());
+      this.urgentWindows[i] = EntroprixConf.jitter(urgent);
     }
   }
 
@@ -213,7 +222,7 @@ final class RewardSearchPage extends AbstractGuiPage {
     RewardKind kind = reward.kind();
     long remain = Math.max(0L, endsAt[index] - now);
     double remainSeconds = remain / 1000.0;
-    double urgentWindow = EntroprixConf.urgentSeconds();
+    double urgentWindow = urgentWindows[index];
     boolean urgent = urgentWindow > 0 && remainSeconds <= urgentWindow;
 
     // 紧急阶段才升到 0.1s 精度：平时整秒变化，重复帧会被调用方丢掉

@@ -2,6 +2,7 @@ package com.github.streackmc.Joyous.Entroprix;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 
 import javax.annotation.Nullable;
 
@@ -74,6 +75,86 @@ public final class EntroprixConf {
     SConfig conf = conf();
     long value = conf == null ? 2L : conf.getLong("display.chestui.update-interval-ticks", 2L);
     return Math.max(1L, value);
+  }
+
+  // ──────────────────────────────────────────────
+  // 展示顺序与倒计时抖动
+  // ──────────────────────────────────────────────
+
+  /**
+   * 是否按档位重排展示顺序
+   * <p>
+   * 开启后弹窗里固定按「大保底 → 小保底 → 普通」排列；同档位之间保持抽出的先后顺序
+   * （稳定排序）。只影响展示顺序，发放的东西一件不少、一件不多。
+   *
+   * @since 0.4.2
+   */
+  public static boolean autoSort() {
+    SConfig conf = conf();
+    return conf != null && conf.getBoolean("display.chestui.auto-sort", false);
+  }
+
+  /**
+   * 倒计时时长的抖动方式
+   *
+   * @since 0.4.2
+   */
+  public enum JitterMode {
+    /** 不抖动：{@code none}、{@code null} 以及任何认不出来的值都落到这里 */
+    NONE,
+    /** 每格围绕原值做一次均匀随机 */
+    RANDOM;
+
+    static JitterMode parse(@Nullable String raw) {
+      return raw != null && "random".equalsIgnoreCase(raw.trim()) ? RANDOM : NONE;
+    }
+  }
+
+  /**
+   * 当前生效的抖动方式
+   *
+   * @since 0.4.2
+   */
+  public static JitterMode jitterMode() {
+    SConfig conf = conf();
+    return conf == null ? JitterMode.NONE
+        : JitterMode.parse(conf.getString("display.chestui.jitter-mode", "none"));
+  }
+
+  /**
+   * 抖动幅度上限（即配置的 0~1 小数），超出范围按边界钳住；0 表示不抖动
+   *
+   * @since 0.4.2
+   */
+  public static double jitterRange() {
+    SConfig conf = conf();
+    if (conf == null) {
+      return 0.0;
+    }
+    return Math.min(1.0, Math.abs(conf.getDouble("display.chestui.jitter-range", 0.0)));
+  }
+
+  /**
+   * 给一个时长加邻域随机抖动
+   * <p>
+   * 约束是 {@code |(抖动后 - 原) / 原| <= jitterRange()}：以原值为中心、上下各取
+   * {@code range} 比例的均匀随机。原值 {@code <= 0}、未启用抖动或幅度为 0 时原样返回。
+   * <p>
+   * 搜索时长与紧急窗口各调用一次，因此同一个格子的两个时长互不相关——这正是想要的效果：
+   * 有的格子先变红再慢慢揭晓，有的格子几乎不红就出来了。
+   *
+   * @since 0.4.2
+   */
+  public static double jitter(double seconds) {
+    if (seconds <= 0.0 || jitterMode() != JitterMode.RANDOM) {
+      return seconds;
+    }
+    double range = jitterRange();
+    if (range <= 0.0) {
+      return seconds;
+    }
+    double factor = ThreadLocalRandom.current().nextDouble(-range, range);
+    return Math.max(0.0, seconds * (1.0 + factor));
   }
 
   /** 弹窗标题 */
