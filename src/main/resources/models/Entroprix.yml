@@ -18,20 +18,20 @@
 display:
   # 全局默认：抽到奖励时是否弹一次进度弹窗（achievement toast）
   # 单条奖励可以用 advancement: true / false 单独覆盖
-  advancement: true
+  advancement: false
 
   chestui:
     # 开启后，奖励里的 item 不再直接进背包，而是像战利品箱那样
     # 逐格倒计时揭晓；界面无论怎么关（关界面 / 断线 / 关服 / 崩溃）
     # 都按「已领取」处理，全部奖励照发。
-    enabled: false
+    enabled: true
     # 是否启用「紧急着色」：快搜完时格子会变成该档位的颜色
     urgent: true
     # 剩余多少秒时开始紧急着色（<= 0 表示不做紧急着色）
     urgent-seconds: 1.0
     # 界面刷新间隔（刻），2 刻 = 10fps
     update-interval-ticks: 2
-    title: "&8熵流 · 卡池结果"
+    title: "&b熵流流转产物"
     # 灰色玻璃板分隔条与空按钮的显示名，留一个空格就是「没有字」
     separator-name: " "
 
@@ -45,11 +45,11 @@ display:
     normal:
       name: "小保底"
       color: "&b"
-      search-seconds: 2.5
+      search-seconds: 1.5
     up:
       name: "大保底"
       color: "&6"
-      search-seconds: 4.0
+      search-seconds: 1.5
 
 ## 保底 (guarantee)
 # 保底是一个机制，指玩家必定会在多少发内获取指定类别奖励（比如A、B、C，可以为多个）
@@ -155,3 +155,5 @@ pools:
         # 大保底小保底可以任意搭配
         # 但不推荐只有大保底的搭配（不推荐，不是不能用）
         guarantee: 2
+
+version: 2

@@ -84,6 +84,8 @@ public class EntroprixMain extends JoyousModel {
     if (!Joyous.requireFileAndCheck(NAMES.CONF_FILE, NAMES.CONF_FILE, null)) {
       throw new FileNotFoundException("无法找到文件" + CONF_PATH);
     }
+    // 必须在读取配置之前完成：把 v1 的 commands 键原地改名成 cmd 并标上 version
+    EntroprixMigrate.run(CONF_PATH);
     poolList = new SConfig(CONF_PATH, "yml");
     poolList.setAutoReload(true);
     // 写盘由编辑界面显式 save()，不需要每次 put 都整文件重写
