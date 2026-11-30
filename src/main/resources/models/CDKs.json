@@ -13,6 +13,8 @@
       ]
     },
     "max_fulfill": 1,
-    "has_fulfill": 0
+    "has_fulfill": 0,
+    "max_per_player": 1,
+    "records": {}
   }
 ]

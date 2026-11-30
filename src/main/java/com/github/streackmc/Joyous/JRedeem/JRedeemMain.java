@@ -87,6 +87,8 @@ public class JRedeemMain extends JoyousModel {
       long expires = expireat.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
       Cdk withExpiry = new Cdk(cdk.code(), cdk.created(), expires, cdk.reward(),
           cdk.maxFulfill(), cdk.hasFulfill());
+      // 构造函数不带每人限次，必须显式继承，否则会被重置成默认值
+      withExpiry.maxPerPlayer(cdk.maxPerPlayer());
       CdkStore.put(withExpiry);
       if (!CdkStore.save()) {
         CdkStore.discard(cdk.code());

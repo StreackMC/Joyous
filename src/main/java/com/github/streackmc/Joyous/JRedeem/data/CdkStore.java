@@ -22,6 +22,8 @@ import com.github.streackmc.Joyous.utils.jlogger;
  * 兑换码存储（{@code models/CDKs.json}）
  * <p>
  * 整个文件是一个数组，一条 CDK 一个对象，字段见 {@link Cdk#toMap()}。
+ * 每条里还带一份 {@code records}（UUID → 领取记录），这是「谁领过、领了几次」的唯一权威来源，
+ * 也决定了玩家能不能再领——{@code has_fulfill} 只是总数，代替不了它。
  * 内存里按 <b>小写口令</b> 建索引，因为玩家手打口令时大小写几乎全靠猜；
  * 落盘时仍写原始大小写。
  * <p>
@@ -221,8 +223,37 @@ public final class CdkStore {
     sb.append("\n    },\n");
 
     sb.append("    \"max_fulfill\": ").append(cdk.maxFulfill()).append(",\n");
-    sb.append("    \"has_fulfill\": ").append(cdk.hasFulfill()).append("\n");
-    sb.append("  }");
+    sb.append("    \"has_fulfill\": ").append(cdk.hasFulfill()).append(",\n");
+    sb.append("    \"max_per_player\": ").append(cdk.maxPerPlayer()).append(",\n");
+    sb.append("    \"records\": ");
+    appendRecords(sb, cdk);
+    sb.append("\n  }");
+  }
+
+  /**
+   * 领取记录：一人一行，键是 UUID
+   * <p>
+   * 刻意不写成数组再在代码里按 UUID 去重——直接以 UUID 为键，文件本身就是唯一的索引，
+   * 也不会出现同一个玩家两条记录这种脏数据。
+   */
+  private static void appendRecords(StringBuilder sb, Cdk cdk) {
+    List<RedeemRecord> rows = cdk.recordList();
+    if (rows.isEmpty()) {
+      sb.append("{}");
+      return;
+    }
+    sb.append("{\n");
+    for (int i = 0; i < rows.size(); i++) {
+      RedeemRecord record = rows.get(i);
+      sb.append("      ").append(json(record.player().toString())).append(": {");
+      sb.append("\"name\": ").append(json(record.name()));
+      sb.append(", \"count\": ").append(record.count());
+      sb.append(", \"first\": ").append(record.first());
+      sb.append(", \"last\": ").append(record.last());
+      sb.append('}');
+      sb.append(i == rows.size() - 1 ? "\n" : ",\n");
+    }
+    sb.append("    }");
   }
 
   private static void appendStringArray(StringBuilder sb, List<String> values, String indent) {

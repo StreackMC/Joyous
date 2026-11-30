@@ -650,6 +650,8 @@ jredeem:
   not_found: "&c此兑换码不存在。"
   expired: "&c此兑换码已过期。"
   exhausted: "&c此兑换码已被领取完毕。"
+  # 参数：每人限领次数
+  player_limited: "&c你已经兑换过这个兑换码了（每人限 %s 次）。"
   empty: "&c这个兑换码没有配置任何奖励，请联系管理员。"
   storage_failed: "&c兑换失败（存储异常），请稍后再试或联系管理员。"
   # 参数：口令
@@ -670,6 +672,21 @@ jredeem:
   # 参数：创建时间 / 过期时间 / 已兑换 / 上限 / 指令数 / 物品数
   info_line: "&7创建 &f%s &7｜过期 &f%s &7｜已兑换 &f%s&7/&f%s &7｜&f%s &7条指令 + &f%s &7件物品"
   info_never: "永不过期"
+  info_unlimited: "不限"
+  # 参数：领取人数 / 每人限次
+  info_players_line: "&7领取人数 &f%s &7｜每人限 &f%s"
+  # 参数：口令 / 领取人数 / 当前页 / 总页数
+  records_header: "&e兑换码 &f%s &e的领取记录：&f%s &e人（第 &f%s&e/&f%s&e 页）"
+  # 参数：玩家名 / 领取次数 / 最后时间
+  records_line: "&7- &f%s &7领取 &f%s &7次 &7｜最近 &f%s"
+  # 参数：口令
+  records_empty: "&7兑换码 &f%s &7还没有人领取。"
+  # 参数：玩家 / 口令
+  reset_ok: "&a已清除 &f%s &a对 &f%s &a的领取记录，TA 可以重新兑换了。"
+  # 参数：玩家
+  reset_not_found: "&c这个玩家没有领取记录：&f%s"
+  # 参数：口令 / 每人限次
+  setper_ok: "&a已将兑换码 &f%s &a的每人限领次数设为 &f%s"
   add_hand_empty: "&c手上没有物品。"
   # 参数：物品 ID / 数量
   add_hand_ok: "&a已加入手持物品：&f%s &7x&f%s"

@@ -112,6 +112,11 @@ JRedeem:
   # 默认命令为 /jredeem
   alias:
     - "cdk"
+  ## 新建兑换码时的默认每人限领次数
+  # -1 表示不限（可重复领取的每日礼包之类）
+  # 已有兑换码的限次单独存在 models/CDKs.json 的 max_per_player 里，
+  # 可随时用 /jredeem setper <口令> <次数> 调整
+  max-per-player: 1
 
 ## PlayerTitle 模块
 # 一个十分轻量、轻量过头的玩家称号系统，基本原理是提供一个 Placeholder ，传入时判断玩家偏好来返回对应称号，并通过权限来控制是否拥有所有权。

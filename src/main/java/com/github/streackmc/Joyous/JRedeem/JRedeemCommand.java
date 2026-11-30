@@ -12,11 +12,13 @@ import org.bukkit.inventory.ItemStack;
 import com.github.streackmc.Joyous.Entroprix.RewardItem;
 import com.github.streackmc.Joyous.JRedeem.data.Cdk;
 import com.github.streackmc.Joyous.JRedeem.data.CdkStore;
+import com.github.streackmc.Joyous.JRedeem.data.RedeemRecord;
 import com.github.streackmc.Joyous.JRedeem.data.RedeemReward;
 import com.github.streackmc.Joyous.Joyous;
 import com.github.streackmc.Joyous.Joyous.PermDef;
 import com.github.streackmc.Joyous.utils.i18n;
 import com.github.streackmc.Joyous.utils.jlogger;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 
@@ -38,6 +40,9 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
  * /jredeem add hand &lt;口令&gt;       把主手物品加进奖励
  * /jredeem add cmd &lt;口令&gt; &lt;指令&gt; 加一条指令（支持 [player]）
  * /jredeem info &lt;口令&gt;
+ * /jredeem records &lt;口令&gt; [页码]    谁领过、各领了几次、最后一次时间
+ * /jredeem reset &lt;口令&gt; &lt;玩家&gt;     清掉某人的记录，让 TA 可以重兑
+ * /jredeem setper &lt;口令&gt; &lt;次数&gt;    每人限领次数（-1 不限）
  * /jredeem list
  * /jredeem delete &lt;口令&gt;
  * </pre>
@@ -55,6 +60,9 @@ public class JRedeemCommand {
   private static final DateTimeFormatter TIME_FORMAT =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
+  /** 领取记录每页条数：一屏聊天栏大致能看这么多 */
+  private static final int RECORDS_PER_PAGE = 8;
+
   JRedeemCommand() {
   }
 
@@ -68,7 +76,10 @@ public class JRedeemCommand {
       PermDef.op(PERM + ".add", "编辑兑换码奖励"),
       PermDef.op(PERM + ".add.hand", "把手持物品加入兑换码"),
       PermDef.op(PERM + ".add.cmd", "把指令加入兑换码"),
-      PermDef.op(PERM + ".delete", "删除兑换码")
+      PermDef.op(PERM + ".delete", "删除兑换码"),
+      PermDef.op(PERM + ".records", "查看兑换码领取记录"),
+      PermDef.op(PERM + ".reset", "清除某玩家对兑换码的领取记录"),
+      PermDef.op(PERM + ".setper", "调整兑换码的每人限领次数")
     );
 
     Joyous.registerCommand(Commands.literal("jredeem")
@@ -128,6 +139,40 @@ public class JRedeemCommand {
           .executes(ctx -> delete(ctx, StringArgumentType.getString(ctx, "code")))
         )
       ).then(
+        Commands.literal("records")
+        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".records"))
+        .then(
+          Commands.argument("code", StringArgumentType.word())
+          .executes(ctx -> records(ctx, StringArgumentType.getString(ctx, "code"), 1))
+          .then(
+            Commands.argument("page", IntegerArgumentType.integer(1))
+            .executes(ctx -> records(ctx, StringArgumentType.getString(ctx, "code"),
+                IntegerArgumentType.getInteger(ctx, "page")))
+          )
+        )
+      ).then(
+        Commands.literal("reset")
+        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".reset"))
+        .then(
+          Commands.argument("code", StringArgumentType.word())
+          .then(
+            Commands.argument("player", StringArgumentType.word())
+            .executes(ctx -> reset(ctx, StringArgumentType.getString(ctx, "code"),
+                StringArgumentType.getString(ctx, "player")))
+          )
+        )
+      ).then(
+        Commands.literal("setper")
+        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".setper"))
+        .then(
+          Commands.argument("code", StringArgumentType.word())
+          .then(
+            Commands.argument("times", IntegerArgumentType.integer(-1))
+            .executes(ctx -> setPerPlayer(ctx, StringArgumentType.getString(ctx, "code"),
+                IntegerArgumentType.getInteger(ctx, "times")))
+          )
+        )
+      ).then(
         // 兜底：/jredeem <口令>
         Commands.argument("code", StringArgumentType.word())
         .executes(ctx -> redeem(ctx, StringArgumentType.getString(ctx, "code")))
@@ -157,6 +202,9 @@ public class JRedeemCommand {
         return 0;
       case EXHAUSTED:
         send(player, i18n.tr("jredeem.exhausted"));
+        return 0;
+      case PLAYER_LIMIT:
+        send(player, i18n.tr("jredeem.player_limited", limitLabel(code)));
         return 0;
       case EMPTY:
         send(player, i18n.tr("jredeem.empty"));
@@ -228,6 +276,8 @@ public class JRedeemCommand {
         cdk.maxFulfill() < 0 ? "∞" : String.valueOf(cdk.maxFulfill()),
         String.valueOf(cdk.reward().cmd().size()),
         String.valueOf(cdk.reward().item().size())));
+    send(sender, i18n.tr("jredeem.info_players_line",
+        String.valueOf(cdk.uniquePlayers()), limitLabel(cdk.code())));
     return 1;
   }
 
@@ -294,6 +344,101 @@ public class JRedeemCommand {
     send(sender, i18n.tr("jredeem.deleted", cdk.code()));
     jlogger.info("%s 删除了兑换码 %s", sender.getName(), cdk.code());
     return 1;
+  }
+
+  /**
+   * 领取记录：谁领过、各领了几次、最后一次是什么时候
+   * <p>
+   * 记录按 UUID 聚合，一个玩家只有一行，所以这里翻的是「人」而不是「次」。
+   */
+  int records(CommandContext<CommandSourceStack> ctx, String code, int page) {
+    CommandSender sender = ctx.getSource().getSender();
+    Cdk cdk = CdkStore.find(code);
+    if (cdk == null) {
+      send(sender, i18n.tr("jredeem.not_found_admin", code));
+      return 0;
+    }
+    List<RedeemRecord> rows = cdk.recordList();
+    if (rows.isEmpty()) {
+      send(sender, i18n.tr("jredeem.records_empty", cdk.code()));
+      return 0;
+    }
+    int pages = (rows.size() + RECORDS_PER_PAGE - 1) / RECORDS_PER_PAGE;
+    int at = Math.min(Math.max(1, page), pages);
+    send(sender, i18n.tr("jredeem.records_header", cdk.code(),
+        String.valueOf(rows.size()), String.valueOf(at), String.valueOf(pages)));
+    int from = (at - 1) * RECORDS_PER_PAGE;
+    int to = Math.min(rows.size(), from + RECORDS_PER_PAGE);
+    for (int i = from; i < to; i++) {
+      RedeemRecord record = rows.get(i);
+      send(sender, i18n.tr("jredeem.records_line", record.displayName(),
+          String.valueOf(record.count()),
+          TIME_FORMAT.format(Instant.ofEpochMilli(record.last()))));
+    }
+    return rows.size();
+  }
+
+  /**
+   * 清除某个玩家对这条码的领取记录，让 TA 可以重新兑换（发错、需重发时用）
+   * <p>
+   * 只删个人记录，<b>不动</b> {@code has_fulfill}——全局计数是历史事实，
+   * 抹掉它会让「这条码一共被兑过多少次」失真。
+   */
+  int reset(CommandContext<CommandSourceStack> ctx, String code, String target) {
+    CommandSender sender = ctx.getSource().getSender();
+    Cdk cdk = CdkStore.find(code);
+    if (cdk == null) {
+      send(sender, i18n.tr("jredeem.not_found_admin", code));
+      return 0;
+    }
+    RedeemRecord record = cdk.findRecord(target);
+    if (record == null) {
+      send(sender, i18n.tr("jredeem.reset_not_found", target));
+      return 0;
+    }
+    cdk.removeRecord(record.player());
+    if (!CdkStore.save()) {
+      cdk.putRecord(record);
+      send(sender, i18n.tr("jredeem.storage_failed"));
+      return 0;
+    }
+    send(sender, i18n.tr("jredeem.reset_ok", record.displayName(), cdk.code()));
+    jlogger.info("%s 清除了 %s 对兑换码 %s 的领取记录",
+        sender.getName(), record.displayName(), cdk.code());
+    return 1;
+  }
+
+  /** 每条码的每人限领次数；{@code -1} 表示不限 */
+  int setPerPlayer(CommandContext<CommandSourceStack> ctx, String code, int times) {
+    CommandSender sender = ctx.getSource().getSender();
+    Cdk cdk = CdkStore.find(code);
+    if (cdk == null) {
+      send(sender, i18n.tr("jredeem.not_found_admin", code));
+      return 0;
+    }
+    int before = cdk.maxPerPlayer();
+    cdk.maxPerPlayer(times);
+    if (!CdkStore.save()) {
+      cdk.maxPerPlayer(before);
+      send(sender, i18n.tr("jredeem.storage_failed"));
+      return 0;
+    }
+    send(sender, i18n.tr("jredeem.setper_ok", cdk.code(),
+        times < 0 ? i18n.tr("jredeem.info_unlimited") : String.valueOf(times)));
+    return 1;
+  }
+
+  // ──────────────────────────────────────────────
+
+  /** 每人限次的展示文本；码不存在时给「-」 */
+  private static String limitLabel(String code) {
+    Cdk cdk = CdkStore.find(code);
+    if (cdk == null) {
+      return "-";
+    }
+    return cdk.maxPerPlayer() < 0
+        ? i18n.tr("jredeem.info_unlimited")
+        : String.valueOf(cdk.maxPerPlayer());
   }
 
   // ──────────────────────────────────────────────
