@@ -1,5 +1,8 @@
 ## 熵流抽卡
 # 如果你了解米池说不定可以看的更懂
+#
+# 数据结构版本 2：一条奖励 = cmd（指令）+ item（物品）
+# 旧版只写 commands 的奖励仍然可用，读入时按「只有 cmd、没有 item」处理。
 
 ## 命令
 # 游戏内没有命令帮助和补全。
@@ -8,21 +11,56 @@
 # > /entroprix <player> guarantee [id] set <tries|count> <value>
 # > /entroprix <player> guarantee [id] reset
 # > /entroprix <player> roll <poolName> [times]
+# > /entroprix edit <poolName>
 
-## 卡池 (pool)
-# 每个卡池有一个 标识符(poolName) ，每次使用命令 roll 时就会根据卡池配置来进行抽取。
-# 例如示例中的 example 就是 poolName
+## 展示 (display)
+# 抽到奖励后「怎么给玩家看」。与卡池内容无关，改这里不影响概率。
+display:
+  # 全局默认：抽到奖励时是否弹一次进度弹窗（achievement toast）
+  # 单条奖励可以用 advancement: true / false 单独覆盖
+  advancement: true
+
+  chestui:
+    # 开启后，奖励里的 item 不再直接进背包，而是像战利品箱那样
+    # 逐格倒计时揭晓；界面无论怎么关（关界面 / 断线 / 关服 / 崩溃）
+    # 都按「已领取」处理，全部奖励照发。
+    enabled: false
+    # 是否启用「紧急着色」：快搜完时格子会变成该档位的颜色
+    urgent: true
+    # 剩余多少秒时开始紧急着色（<= 0 表示不做紧急着色）
+    urgent-seconds: 1.0
+    # 界面刷新间隔（刻），2 刻 = 10fps
+    update-interval-ticks: 2
+    title: "&8熵流 · 卡池结果"
+    # 灰色玻璃板分隔条与空按钮的显示名，留一个空格就是「没有字」
+    separator-name: " "
+
+  kinds:
+    # 三类奖励的配色与揭晓时长；键名固定为 common / normal / up
+    # 颜色同时决定「搜索中」文字与紧急着色时的玻璃板颜色
+    common:
+      name: "普通"
+      color: "&f"
+      search-seconds: 1.5
+    normal:
+      name: "小保底"
+      color: "&b"
+      search-seconds: 2.5
+    up:
+      name: "大保底"
+      color: "&6"
+      search-seconds: 4.0
 
 ## 保底 (guarantee)
 # 保底是一个机制，指玩家必定会在多少发内获取指定类别奖励（比如A、B、C，可以为多个）
 # 保底需要设置一个名称，同名称保底互通计数
-# 
+#
 # 保底分为小的和大的，小保底内如果没中指定奖励（比如A,只能有一个，且必须为保底奖励），就会累计大保底计数
 # 小保底触发 max - 1 次后的下个保底就会是大保底，必中指定奖励（上文的A）
 # 无论通过何种方式获取指定类别奖励（A、B、C），都会重置保底抽数计数（every）
 # 无论通过何种方式获取指定奖励（A），都会重置大保底计数（max）
 # 换言之，玩家必定在每 every 发内获取指定类别奖励（A、B、C），必在 every*max 发内获取指定奖励（A）
-# 
+#
 # 保底还有个概率提升机制
 # (left) 定义剩余几抽开始提升概率，最小为 0
 # 比如说保底需要 50 发，left 设置为 20，那么玩家在抽到保底内第 30 发开始提升保底奖励提升概率
@@ -47,29 +85,44 @@ guarantee:
     max: 2
     # 剩余几抽开始提升概率
     left: 20
+
+## 卡池 (pool)
+# 每个卡池有一个 标识符(poolName) ，每次使用命令 roll 时就会根据卡池配置来进行抽取。
+# 例如示例中的 example 就是 poolName
 pools:
-  # poolName
   example:
     guarantee: "baodi"
     rewards:
       # 每一项表示一个可能的奖励
       -
-        # 此奖励的名字
-        # 仅用于日志标识，实际执行你需要自行处理提示玩家
+        # 此奖励的名字（弹窗里显示的就是它）
         name: "苹果"
         # 抽中此项的概率
         rate: 99
-        commands:
+        # 可选：弹窗里用的图标（材质 id）；不写就用第一件物品的材质，再没有就是箱子
+        icon: apple
+        # 可选：本次是否弹进度窗；不写就跟随 display.advancement
+        advancement: true
+        cmd:
           # 抽中后执行什么命令
           # [player] 可以插入玩家名
           # 支持 Placeholders
           # 不能加 / ！
           - "give [player] apple"
+        item:
+          # 发给玩家的物品：id 必填，amount 不写为 1，name 只影响弹窗里的 Lore 与物品显示名
+          - id: apple
+            amount: 1
+            name: "&f苹果"
       -
         name: "稀有的苹果"
         rate: 1
-        commands:
-          - "give [player] golden_apple"
+        cmd:
+          - "say [player] 抽到了稀有的苹果"
+        item:
+          - id: golden_apple
+            amount: 1
+            name: "&6金苹果"
         # 0或不存在此项表示不保底
         # 1表示小保底的指定奖励
         # 2表示大保底的指定奖励，也计入小保底
@@ -85,20 +138,19 @@ pools:
         name: "钻石"
         # 概率会自动拉平，不用保持和为100之类的
         rate: 3000
-        commands:
-          - "give [player] diamond"
+        item:
+          - id: diamond
+            amount: 1
       -
         name: "稀有的钻石"
         rate: 543
-        commands:
+        cmd:
           - "give [player] diamond_block 1"
-        # 大保底小保底可以任意搭配
-        # 但不推荐只有大保底的搭配（不推荐，不是不能用）
         guarantee: 1
       -
         name: "Au999"
         rate: 100
-        commands:
+        cmd:
           - "give [player] gold_ingot 1"
         # 大保底小保底可以任意搭配
         # 但不推荐只有大保底的搭配（不推荐，不是不能用）

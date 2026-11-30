@@ -32,7 +32,7 @@
 
 ## 模块
 1. JMenu 双端菜单（箱子+Floodgate 表单）.jmenu JSON+TTL；v2 display.model（legacy_model_data≤1.21.3/item_model≥1.21.4）、else 回退；打开与点击必须共用 effectiveFor
-2. Entroprix 抽卡（米池/权重/大小保底）PDC
+2. Entroprix 抽卡（米池/权重/大小保底）PDC；v2 奖励=cmd+item（旧 commands 兼容），display.advancement / display.chestui / display.kinds.{common,normal,up}.{color,search-seconds}；`/entroprix edit <pool>` 编辑器；item 奖励走 6 行搜索弹窗（INSERT 打开），关界面/断线/关服/崩溃一律按已领取，待发放存档 models/Entroprix/pending.yml 上线补发
 3. JStatusAPI 声明式 HTTP，子端点 Ph/Ban/Status；缓存键按请求区分，TTL<=0 禁用
 4. PlayerTitle 称号（占位符+权限）；5. Mails 关服邮件（SMail）
 6. EnvExport 环境变量 KV；setEnv 直接 putString(key)，键来自占位符→深度不受控

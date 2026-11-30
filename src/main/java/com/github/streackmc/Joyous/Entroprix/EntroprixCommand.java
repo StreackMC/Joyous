@@ -8,6 +8,8 @@ import org.bukkit.entity.Player;
 import com.github.streackmc.Joyous.Joyous;
 import com.github.streackmc.Joyous.Joyous.PermDef;
 import com.github.streackmc.Joyous.utils.i18n;
+import com.github.streackmc.Joyous.utils.interact.PageArbiter;
+import com.github.streackmc.Joyous.utils.interact.PagePriorityEnum;
 import com.github.streackmc.Joyous.utils.jlogger;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -40,10 +42,18 @@ public class EntroprixCommand {
       PermDef.op(PERM + ".guarantee.set.tries"),
       PermDef.op(PERM + ".guarantee.set.counts"),
       PermDef.op(PERM + ".guarantee.reset"),
-      PermDef.op(PERM + ".roll")
+      PermDef.op(PERM + ".roll"),
+      PermDef.op(PERM + ".edit")
     );
     Joyous.registerCommand(Commands.literal("entroprix")
       .then(
+        Commands.literal("edit")
+        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".edit"))
+        .then(
+          Commands.argument("pool", StringArgumentType.string())
+          .executes(ctx -> edit(ctx)) // /entroprix edit <pool>
+        )
+      ).then(
         Commands.argument("player", ArgumentTypes.player())
         .requires(ctx -> ctx.getSender().hasPermission("minecraft.selector"))
         .then(
@@ -104,6 +114,22 @@ public class EntroprixCommand {
       ).build(), "熵流抽卡", Joyous.conf.getListOfString("entroprix.alias", List.of("gacha")));
   }
   
+  /** {@code /entroprix edit <pool>}：打开奖励编辑界面 */
+  int edit(CommandContext<CommandSourceStack> ctx) {
+    String pool = StringArgumentType.getString(ctx, "pool");
+    CommandSender sender = ctx.getSource().getSender();
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(i18n.tr("entroprix.editor.player_only"));
+      return 0;
+    }
+    if (!RewardPools.exists(pool)) {
+      sender.sendMessage(i18n.tr("entroprix.pool.unknown", pool));
+      return 0;
+    }
+    PageArbiter.get().open(player, new EntroprixEditorPage(pool), PagePriorityEnum.REPLACE);
+    return 1;
+  }
+
   int roll(CommandContext<CommandSourceStack> ctx, int times) {
     String name = StringArgumentType.getString(ctx, "poolName");
     CommandSender sender = ctx.getSource().getSender();

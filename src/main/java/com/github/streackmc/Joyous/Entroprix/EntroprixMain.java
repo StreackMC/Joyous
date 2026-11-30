@@ -9,10 +9,8 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,6 +53,8 @@ public class EntroprixMain extends JoyousModel {
 
   public static final class NAMES {
     public static final String CONF_FILE = "models/Entroprix.yml";
+    /** 待发放物品存档（关服/崩溃后补发用） */
+    public static final String PENDING_FILE = "models/Entroprix/pending.yml";
     public static final String LOG_FILE = "logs/Entroprix";
     public static final String PERMISSION_PREFIX = "joyous.entroprix.";
     public static final String PLAYER_GUARANTEE_PREFIX = "entroprix.guarantee.";
@@ -86,10 +86,18 @@ public class EntroprixMain extends JoyousModel {
     }
     poolList = new SConfig(CONF_PATH, "yml");
     poolList.setAutoReload(true);
+    // 写盘由编辑界面显式 save()，不需要每次 put 都整文件重写
+    poolList.setWriteMode(SConfig.WRITE_MODE.INERTIA);
     try {
       Files.createDirectories(LOG_DIR);
     } catch (IOException e) {
       jlogger.err("无法创建日志目录: %s", e.getLocalizedMessage(), e);
+    }
+    PendingRewards.init(Joyous.dataPath.toPath().resolve(NAMES.PENDING_FILE));
+    Bukkit.getPluginManager().registerEvents(new EntroprixListener(), Joyous.plugin);
+    // 重载情形：已经在线的人也可能有上次没发完的奖励
+    for (Player online : Bukkit.getOnlinePlayers()) {
+      PendingRewards.deliver(online);
     }
     Joyous.PlaceholderService.registerParser(PlaceholderService);
     CommandService.register();
@@ -122,12 +130,10 @@ public class EntroprixMain extends JoyousModel {
     if (!poolList.getSection("pools").containsKey(poolName)) {
       throw new IllegalArgumentException(i18n.tr("entroprix.pool.unknown", poolName));
     }
-    Map<String, Object> poolConfig = poolList.getSection("pools." + poolName);
-    String guaranteeName = (String) poolConfig.get("guarantee");
-    @SuppressWarnings("unchecked")
-    List<Map<String, Object>> rewardsConfig = (List<Map<String, Object>>) poolConfig.get("rewards");
-    
-    if (guaranteeName == null || rewardsConfig == null || rewardsConfig.isEmpty()) {
+    String guaranteeName = RewardPools.guaranteeOf(poolName);
+    List<Reward> rewardsConfig = RewardPools.rewards(poolName);
+
+    if (guaranteeName == null || rewardsConfig.isEmpty()) {
       throw new IllegalArgumentException(i18n.tr("entroprix.pool.invaild", poolName));
     }
     
@@ -138,7 +144,10 @@ public class EntroprixMain extends JoyousModel {
     }
 
     // 3. 解析奖励列表
-    RewardSet rewardSet = RewardSet.fromConfig(rewardsConfig);
+    RewardSet rewardSet = RewardSet.of(rewardsConfig);
+
+    /** 本次抽到的全部奖励：物品在循环结束后统一发放（<b>先跑完指令</b>，别让发货顺序影响指令效果） */
+    List<Reward> won = new ArrayList<>(times);
 
     for (int i = 1; i <= times; i++) { //TODO: 连续读写PDC,性能还可优化
       // 4. 加载玩家当前保底状态
@@ -153,13 +162,29 @@ public class EntroprixMain extends JoyousModel {
       // 6. 更新保底状态（原子操作）
       result.applyTo(guarantee);
 
-      // 7. 执行奖励命令
-      executeCommands(player, result.getSelectedReward().getCommands());
+      Reward selected = result.getSelectedReward();
+      won.add(selected);
 
-      // 8. 记录日志
+      // 7. 执行奖励指令（cmd 部分）
+      executeCommands(player, selected.cmd());
+
+      // 8. 进度弹窗（advancement 部分）
+      AdvancementToast.show(player, selected, poolName + "#" + selected.name());
+
+      // 9. 记录日志
       AsyncLogger.log(player.getName(), poolName,
           guarantee.getCounts(), guarantee.getTries(),
-          result.getSelectedReward().name, result.getResultType());
+          selected.name(), result.getResultType());
+    }
+
+    // 10. 发放物品（item 部分）：开了 chestui 就走搜索弹窗，否则直接进背包
+    if (won.isEmpty()) {
+      return;
+    }
+    if (EntroprixConf.chestui()) {
+      RewardSearchController.open(player, won);
+    } else {
+      RewardSearchController.grantNow(player, won);
     }
   }
 
@@ -328,13 +353,13 @@ public class EntroprixMain extends JoyousModel {
      */
     private static Reward selectRewardByWeight(List<Reward> rewards) {
       if (rewards.isEmpty()) {
-        return new Reward(0, Collections.emptyList(), 0, "");
+        return new Reward("", 0, 0);
       }
-      double total = rewards.stream().mapToInt(Reward::getRate).sum();
+      double total = rewards.stream().mapToInt(Reward::rate).sum();
       double roll = RANDOM.nextDouble() * total;
       double current = 0;
       for (Reward r : rewards) {
-        current += r.getRate();
+        current += r.rate();
         if (roll < current) {
           return r;
         }
@@ -361,16 +386,11 @@ public class EntroprixMain extends JoyousModel {
     double specialTotalWeight; // up+normal
     double totalWeight;
 
-    static RewardSet fromConfig(List<Map<String, Object>> configList) {
+    static RewardSet of(List<Reward> rewards) {
       RewardSet rs = new RewardSet();
-      for (Map<String, Object> map : configList) {
-        int rate = ((Number) map.getOrDefault("rate", 0)).intValue();
-        @SuppressWarnings("unchecked")
-        List<String> commands = (List<String>) map.getOrDefault("commands", Collections.emptyList());
-        String name = (String) map.getOrDefault("name", "");
-        int gType = ((Number) map.getOrDefault("guarantee", 0)).intValue();
-
-        Reward reward = new Reward(rate, commands, gType, name);
+      for (Reward reward : rewards) {
+        int rate = reward.rate();
+        int gType = reward.guarantee();
         if (gType == 2) {
           rs.upRewards.add(reward);
           rs.upTotalWeight += rate;
@@ -434,30 +454,6 @@ public class EntroprixMain extends JoyousModel {
 
     int getResultType() {
       return resultType;
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // 奖励数据类
-  // ------------------------------------------------------------------------
-
-  private static class Reward {
-    public final int rate;
-    public final List<String> commands;
-    public final String name;
-
-    Reward(int rate, List<String> commands, int guaranteeType, String name) {
-      this.rate = rate;
-      this.commands = new ArrayList<>(commands);
-      this.name = Objects.requireNonNullElse(name, "");
-    }
-
-    int getRate() {
-      return rate;
-    }
-
-    List<String> getCommands() {
-      return Collections.unmodifiableList(commands);
     }
   }
 
