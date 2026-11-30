@@ -25,6 +25,8 @@ system:
     target_loss: "&c找不到指定的目标"
     failed: "&c无法执行命令：\n&r&c&n%s &r&c&o<- [HERE]"
     unexpected: "&c执行命令时发生意外：\n&r&c&n%s &r&c&o<- [HERE]\n&r&c%s"
+  misc:
+    click_to_copy: "点击以复制"
 
 common:
   invcraft_prevented: "&c当前无法使用背包合成"

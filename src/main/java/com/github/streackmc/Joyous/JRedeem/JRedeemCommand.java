@@ -24,17 +24,21 @@ import com.mojang.brigadier.context.CommandContext;
 
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 /**
  * {@code /jredeem} 命令
  * <p>
  * 玩家侧只有一个动作——兑换：
+ * 
  * <pre>
  * /jredeem &lt;口令&gt;
  * /jredeem use &lt;口令&gt;     显式形式，口令恰好等于 new/list/info/add 时用这条
  * </pre>
+ * 
  * 管理侧（OP）：
+ * 
  * <pre>
  * /jredeem new [口令]            不写口令则生成全大写 UUID v4
  * /jredeem add hand &lt;口令&gt;       把主手物品加进奖励
@@ -46,6 +50,7 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
  * /jredeem list
  * /jredeem delete &lt;口令&gt;
  * </pre>
+ * 
  * 基础权限是 {@link PermDef#all}，否则普通玩家连兑换都进不来；管理子命令各自 {@code op}。
  *
  * @author kdxiaoyi
@@ -57,8 +62,8 @@ public class JRedeemCommand {
   /** 命令权限前缀（{@code joyous.commands.<模型>}） */
   private static final String PERM = "joyous.commands.jredeem";
 
-  private static final DateTimeFormatter TIME_FORMAT =
-      DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+  private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+      .withZone(ZoneId.systemDefault());
 
   /** 领取记录每页条数：一屏聊天栏大致能看这么多 */
   private static final int RECORDS_PER_PAGE = 8;
@@ -68,115 +73,100 @@ public class JRedeemCommand {
 
   final void register() {
     Joyous.addPermissions(
-      // 兑换是所有玩家都要用的，不能设成 op
-      PermDef.all(PERM, "使用兑换码"),
-      PermDef.op(PERM + ".new", "创建兑换码"),
-      PermDef.op(PERM + ".list", "列出兑换码"),
-      PermDef.op(PERM + ".info", "查看兑换码"),
-      PermDef.op(PERM + ".add", "编辑兑换码奖励"),
-      PermDef.op(PERM + ".add.hand", "把手持物品加入兑换码"),
-      PermDef.op(PERM + ".add.cmd", "把指令加入兑换码"),
-      PermDef.op(PERM + ".delete", "删除兑换码"),
-      PermDef.op(PERM + ".records", "查看兑换码领取记录"),
-      PermDef.op(PERM + ".reset", "清除某玩家对兑换码的领取记录"),
-      PermDef.op(PERM + ".setper", "调整兑换码的每人限领次数")
-    );
+        // 兑换是所有玩家都要用的，不能设成 op
+        PermDef.all(PERM, "使用兑换码"),
+        PermDef.op(PERM + ".new", "创建兑换码"),
+        PermDef.op(PERM + ".list", "列出兑换码"),
+        PermDef.op(PERM + ".info", "查看兑换码"),
+        PermDef.op(PERM + ".add", "编辑兑换码奖励"),
+        PermDef.op(PERM + ".add.hand", "把手持物品加入兑换码"),
+        PermDef.op(PERM + ".add.cmd", "把指令加入兑换码"),
+        PermDef.op(PERM + ".delete", "删除兑换码"),
+        PermDef.op(PERM + ".records", "查看兑换码领取记录"),
+        PermDef.op(PERM + ".reset", "清除某玩家对兑换码的领取记录"),
+        PermDef.op(PERM + ".setper", "调整兑换码的每人限领次数"));
 
     Joyous.registerCommand(Commands.literal("jredeem")
-      .requires(ctx -> ctx.getSender().hasPermission(PERM))
-      .then(
-        Commands.literal("use")
+        .requires(ctx -> ctx.getSender().hasPermission(PERM))
         .then(
-          Commands.argument("code", StringArgumentType.word())
-          .executes(ctx -> redeem(ctx, StringArgumentType.getString(ctx, "code")))
-        )
-      ).then(
-        Commands.literal("new")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".new"))
-        .executes(ctx -> create(ctx, null))
+            Commands.literal("use")
+                .then(
+                    Commands.argument("code", StringArgumentType.word())
+                        .executes(ctx -> redeem(ctx, StringArgumentType.getString(ctx, "code")))))
         .then(
-          Commands.argument("code", StringArgumentType.word())
-          .executes(ctx -> create(ctx, StringArgumentType.getString(ctx, "code")))
-        )
-      ).then(
-        Commands.literal("list")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".list"))
-        .executes(this::list)
-      ).then(
-        Commands.literal("info")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".info"))
+            Commands.literal("new")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".new"))
+                .executes(ctx -> create(ctx, null))
+                .then(
+                    Commands.argument("code", StringArgumentType.word())
+                        .executes(ctx -> create(ctx, StringArgumentType.getString(ctx, "code")))))
         .then(
-          Commands.argument("code", StringArgumentType.word())
-          .executes(ctx -> info(ctx, StringArgumentType.getString(ctx, "code")))
-        )
-      ).then(
-        Commands.literal("add")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".add"))
+            Commands.literal("list")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".list"))
+                .executes(this::list))
         .then(
-          Commands.literal("hand")
-          .requires(ctx -> ctx.getSender().hasPermission(PERM + ".add.hand"))
-          .then(
+            Commands.literal("info")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".info"))
+                .then(
+                    Commands.argument("code", StringArgumentType.word())
+                        .executes(ctx -> info(ctx, StringArgumentType.getString(ctx, "code")))))
+        .then(
+            Commands.literal("add")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".add"))
+                .then(
+                    Commands.literal("hand")
+                        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".add.hand"))
+                        .then(
+                            Commands.argument("code", StringArgumentType.word())
+                                .executes(ctx -> addHand(ctx, StringArgumentType.getString(ctx, "code")))))
+                .then(
+                    Commands.literal("cmd")
+                        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".add.cmd"))
+                        .then(
+                            Commands.argument("code", StringArgumentType.word())
+                                .then(
+                                    Commands.argument("command", StringArgumentType.greedyString())
+                                        .executes(ctx -> addCmd(ctx, StringArgumentType.getString(ctx, "code"),
+                                            StringArgumentType.getString(ctx, "command")))))))
+        .then(
+            Commands.literal("delete")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".delete"))
+                .then(
+                    Commands.argument("code", StringArgumentType.word())
+                        .executes(ctx -> delete(ctx, StringArgumentType.getString(ctx, "code")))))
+        .then(
+            Commands.literal("records")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".records"))
+                .then(
+                    Commands.argument("code", StringArgumentType.word())
+                        .executes(ctx -> records(ctx, StringArgumentType.getString(ctx, "code"), 1))
+                        .then(
+                            Commands.argument("page", IntegerArgumentType.integer(1))
+                                .executes(ctx -> records(ctx, StringArgumentType.getString(ctx, "code"),
+                                    IntegerArgumentType.getInteger(ctx, "page"))))))
+        .then(
+            Commands.literal("reset")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".reset"))
+                .then(
+                    Commands.argument("code", StringArgumentType.word())
+                        .then(
+                            Commands.argument("player", StringArgumentType.word())
+                                .executes(ctx -> reset(ctx, StringArgumentType.getString(ctx, "code"),
+                                    StringArgumentType.getString(ctx, "player"))))))
+        .then(
+            Commands.literal("setper")
+                .requires(ctx -> ctx.getSender().hasPermission(PERM + ".setper"))
+                .then(
+                    Commands.argument("code", StringArgumentType.word())
+                        .then(
+                            Commands.argument("times", IntegerArgumentType.integer(-1))
+                                .executes(ctx -> setPerPlayer(ctx, StringArgumentType.getString(ctx, "code"),
+                                    IntegerArgumentType.getInteger(ctx, "times"))))))
+        .then(
+            // 兜底：/jredeem <口令>
             Commands.argument("code", StringArgumentType.word())
-            .executes(ctx -> addHand(ctx, StringArgumentType.getString(ctx, "code")))
-          )
-        ).then(
-          Commands.literal("cmd")
-          .requires(ctx -> ctx.getSender().hasPermission(PERM + ".add.cmd"))
-          .then(
-            Commands.argument("code", StringArgumentType.word())
-            .then(
-              Commands.argument("command", StringArgumentType.greedyString())
-              .executes(ctx -> addCmd(ctx, StringArgumentType.getString(ctx, "code"),
-                  StringArgumentType.getString(ctx, "command")))
-            )
-          )
-        )
-      ).then(
-        Commands.literal("delete")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".delete"))
-        .then(
-          Commands.argument("code", StringArgumentType.word())
-          .executes(ctx -> delete(ctx, StringArgumentType.getString(ctx, "code")))
-        )
-      ).then(
-        Commands.literal("records")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".records"))
-        .then(
-          Commands.argument("code", StringArgumentType.word())
-          .executes(ctx -> records(ctx, StringArgumentType.getString(ctx, "code"), 1))
-          .then(
-            Commands.argument("page", IntegerArgumentType.integer(1))
-            .executes(ctx -> records(ctx, StringArgumentType.getString(ctx, "code"),
-                IntegerArgumentType.getInteger(ctx, "page")))
-          )
-        )
-      ).then(
-        Commands.literal("reset")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".reset"))
-        .then(
-          Commands.argument("code", StringArgumentType.word())
-          .then(
-            Commands.argument("player", StringArgumentType.word())
-            .executes(ctx -> reset(ctx, StringArgumentType.getString(ctx, "code"),
-                StringArgumentType.getString(ctx, "player")))
-          )
-        )
-      ).then(
-        Commands.literal("setper")
-        .requires(ctx -> ctx.getSender().hasPermission(PERM + ".setper"))
-        .then(
-          Commands.argument("code", StringArgumentType.word())
-          .then(
-            Commands.argument("times", IntegerArgumentType.integer(-1))
-            .executes(ctx -> setPerPlayer(ctx, StringArgumentType.getString(ctx, "code"),
-                IntegerArgumentType.getInteger(ctx, "times")))
-          )
-        )
-      ).then(
-        // 兜底：/jredeem <口令>
-        Commands.argument("code", StringArgumentType.word())
-        .executes(ctx -> redeem(ctx, StringArgumentType.getString(ctx, "code")))
-      ).build(), "兑换码", Joyous.conf.getListOfString("JRedeem.alias", List.of("cdk", "redeem", "兑换码", "兑换")));
+                .executes(ctx -> redeem(ctx, StringArgumentType.getString(ctx, "code"))))
+        .build(), "兑换码", Joyous.conf.getListOfString("JRedeem.alias", List.of("cdk", "redeem", "兑换码", "兑换")));
   }
 
   // ──────────────────────────────────────────────
@@ -220,12 +210,20 @@ public class JRedeemCommand {
   // 管理
   // ──────────────────────────────────────────────
 
+  @SuppressWarnings("null") // 设计角度讲，下列流程正常进行则数据不可能是 Null
   int create(CommandContext<CommandSourceStack> ctx, String code) {
     CommandSender sender = ctx.getSource().getSender();
     RedeemService.CreateResult result = RedeemService.create(code);
     if (result.ok()) {
-      send(sender, i18n.tr("jredeem.created", result.cdk().code()));
-      jlogger.info("%s 创建了兑换码 %s", sender.getName(), result.cdk().code());
+      String cdkCode = result.cdk().code();
+      sender.sendMessage(
+          LegacyComponentSerializer.legacySection()
+              .deserialize(i18n.tr("jredeem.created", cdkCode))
+              .clickEvent(ClickEvent.suggestCommand(cdkCode))
+              .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(
+                  LegacyComponentSerializer.legacySection()
+                      .deserialize(i18n.tr("system.misc.click_to_copy")))));
+      jlogger.info("%s 创建了兑换码 %s", sender.getName(), cdkCode);
       return 1;
     }
     switch (result.errorKey()) {
