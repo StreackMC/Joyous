@@ -9,13 +9,13 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import com.github.streackmc.Joyous.Joyous;
+import com.github.streackmc.Joyous.Joyous.PermDef;
 import com.github.streackmc.Joyous.Entroprix.RewardItem;
 import com.github.streackmc.Joyous.JRedeem.data.Cdk;
 import com.github.streackmc.Joyous.JRedeem.data.CdkStore;
 import com.github.streackmc.Joyous.JRedeem.data.RedeemRecord;
 import com.github.streackmc.Joyous.JRedeem.data.RedeemReward;
-import com.github.streackmc.Joyous.Joyous;
-import com.github.streackmc.Joyous.Joyous.PermDef;
 import com.github.streackmc.Joyous.utils.i18n;
 import com.github.streackmc.Joyous.utils.jlogger;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -176,7 +176,7 @@ public class JRedeemCommand {
         // 兜底：/jredeem <口令>
         Commands.argument("code", StringArgumentType.word())
         .executes(ctx -> redeem(ctx, StringArgumentType.getString(ctx, "code")))
-      ).build(), "兑换码", Joyous.conf.getListOfString("JRedeem.alias", List.of("cdk")));
+      ).build(), "兑换码", Joyous.conf.getListOfString("JRedeem.alias", List.of("cdk", "redeem", "兑换码", "兑换")));
   }
 
   // ──────────────────────────────────────────────
