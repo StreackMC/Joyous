@@ -9,6 +9,7 @@ import com.github.streackmc.Joyous.JSell.JSellMain;
 import com.github.streackmc.Joyous.JSell.data.SellEntry;
 import com.github.streackmc.Joyous.JSell.data.SellEntryStore;
 import com.github.streackmc.Joyous.JSell.data.SellGroups;
+import com.github.streackmc.Joyous.JSell.data.SellMatch;
 import com.github.streackmc.Joyous.JSell.data.SellService;
 import com.github.streackmc.Joyous.utils.i18n;
 import com.github.streackmc.Joyous.utils.interact.DetachReasonEnum;
@@ -181,9 +182,16 @@ final class JSellDetailPage extends AbstractGuiPage {
                     : seconds + "s");
           });
       case JSellEditorGui.DETAIL_MATCH -> {
-        entry.match(entry.match().next());
+        SellMatch next = entry.match().next();
+        // 折损开着时不允许切回严格相等：那会让所有磨损过的物品立即变得不可售，
+        // 而界面上又看不出原因，所以直接拦住并说清楚先关折损
+        if (next == SellMatch.STRICT && entry.durabilityLoss()) {
+          tell(player, "jsell.detail.match_locked");
+          return Verdict.HANDLED;
+        }
+        entry.match(next);
         editor.save(entry);
-        tell(player, "jsell.detail.match_set", entry.match().id());
+        tell(player, "jsell.detail.match_set", entry.effectiveMatch().id());
         repaint(ctx);
       }
       case JSellEditorGui.DETAIL_COMMANDS -> openChat(ctx, "commands",

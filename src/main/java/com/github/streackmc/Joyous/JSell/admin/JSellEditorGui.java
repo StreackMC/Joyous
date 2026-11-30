@@ -254,7 +254,7 @@ public final class JSellEditorGui {
     lore.add(JSellGui.legacy(i18n.tr("jsell.editor.entry_group", groupLabel(entry.group()))));
     lore.add(JSellGui.legacy(limitLine(entry, unit)));
     lore.add(JSellGui.legacy(i18n.tr("jsell.editor.entry_match",
-        entry.match().id(), i18n.tr("jsell.match." + entry.match().id()))));
+        entry.effectiveMatch().id(), i18n.tr("jsell.match." + entry.effectiveMatch().id()))));
     if (entry.hasDurability()) {
       lore.add(JSellGui.legacy(i18n.tr("jsell.editor.entry_durability",
           i18n.tr(entry.durabilityLoss()
@@ -401,11 +401,17 @@ public final class JSellEditorGui {
             i18n.tr("jsell.detail.window_hint"),
             i18n.tr("jsell.detail.window_zero"))));
 
+    // 显示 effectiveMatch：开了耐久折损时匹配模式一定是 CONTAINS，
+    // 照 match 字段显示会出现「界面写严格、实际按包含收」的错位
+    List<String> matchLore = new ArrayList<>();
+    matchLore.add(i18n.tr("jsell.match." + entry.effectiveMatch().id()));
+    matchLore.add(i18n.tr("jsell.detail.match_hint"));
+    if (entry.durabilityLoss()) {
+      matchLore.add(i18n.tr("jsell.detail.match_forced"));
+    }
     canvas.set(DETAIL_MATCH, JSellGui.button(Material.COMPARATOR,
-        i18n.tr("jsell.detail.match", entry.match().id()),
-        List.of(
-            i18n.tr("jsell.match." + entry.match().id()),
-            i18n.tr("jsell.detail.match_hint"))));
+        i18n.tr("jsell.detail.match", entry.effectiveMatch().id()),
+        matchLore));
 
     canvas.set(DETAIL_COMMANDS, JSellGui.button(Material.COMMAND_BLOCK,
         i18n.tr("jsell.detail.commands", entry.commands().size()),

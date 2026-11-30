@@ -27,6 +27,8 @@ import com.github.streackmc.Joyous.utils.jlogger;
 import com.github.streackmc.StreackLib.types.SConfig;
 import com.github.streackmc.StreackLib.utils.SFile;
 
+import io.papermc.paper.datacomponent.DataComponentTypes;
+
 /**
  * 可售列表的持久化（{@code models/JSell/groups/<组名>.yml}，<b>一组一个文件</b>）
  *
@@ -343,6 +345,10 @@ public final class SellEntryStore {
    * <p>
    * 用于新增时的去重：管理员把同一件物品登记第二次时，应当打开已有条目，而不是再建一条。
    * 判据是 {@code isSimilar}——比的是可收购的数据，不比堆叠数量。
+   * <p>
+   * 例外是<b>开了耐久折损</b>的条目：它本来就按剩余耐久收所有磨损程度，所以登记时的损耗值
+   * 不该影响「是不是同一条」。这里把双方的 {@code damage} 都摘掉再比，其余组件仍然必须一致——
+   * 否则一把附魔剑会被白板折损条目「吸收」掉，管理员就没法给它单独定价了。
    */
   @Nullable
   public synchronized SellEntry findSameTemplate(@Nullable ItemStack template) {
@@ -355,11 +361,30 @@ public final class SellEntryStore {
       rebuildIndex();
     }
     for (SellEntry entry : byMaterial.getOrDefault(probe.getType(), List.of())) {
-      if (entry.template().isSimilar(probe)) {
+      ItemStack existing = entry.template();
+      if (entry.durabilityLoss()) {
+        if (sameIgnoringWear(probe, existing)) {
+          return entry;
+        }
+      } else if (existing.isSimilar(probe)) {
         return entry;
       }
     }
     return null;
+  }
+
+  /** 摘掉 {@code damage} 之后是否仍是同一件物品（其余组件一律照常比较） */
+  private static boolean sameIgnoringWear(ItemStack left, ItemStack right) {
+    try {
+      ItemStack a = left.clone();
+      ItemStack b = right.clone();
+      a.unsetData(DataComponentTypes.DAMAGE);
+      b.unsetData(DataComponentTypes.DAMAGE);
+      return a.isSimilar(b);
+    } catch (RuntimeException e) {
+      // 组件系统不可用：退回普通比较。宁可多建一条条目，也不要把附魔剑误并进白板条目
+      return left.isSimilar(right);
+    }
   }
 
   /**
@@ -396,7 +421,9 @@ public final class SellEntryStore {
       if (viewer != null && !SellGroups.canSell(viewer, entry.group())) {
         continue;
       }
-      int cost = entry.match().difference(item, entry.template());
+      // effectiveMatch 而不是 match：开了耐久折损的条目必须按「至少包含」来比，
+      // 否则半损的物品连候选都进不来，价格与限额都白配
+      int cost = entry.effectiveMatch().difference(item, entry.template());
       if (cost == SellMatch.NO_MATCH) {
         continue;
       }

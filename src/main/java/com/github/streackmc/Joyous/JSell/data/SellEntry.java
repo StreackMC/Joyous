@@ -48,6 +48,9 @@ public final class SellEntry {
    * <p>
    * 只在模板自身有耐久（带 {@code MAX_DAMAGE} 组件）时有意义；开启后成交价 = 单价 × 耐久百分比。
    * 默认关闭：老条目的价格不能因为升级而悄悄变低。
+   * <p>
+   * 开启时会把匹配模式强制成 {@link SellMatch#CONTAINS}——严格相等要求损耗值一致，
+   * 用过的物品根本匹配不上，折损也就无从计算（见 {@link #effectiveMatch()}）。
    */
   private boolean durabilityLoss;
   /** 卖出该物品后执行（支持 %player% / %count% / %amount%） */
@@ -151,6 +154,24 @@ public final class SellEntry {
 
   public void durabilityLoss(boolean value) {
     this.durabilityLoss = value;
+    // 开折损即强制「至少包含」：严格相等连已损耗的耐久都要一致，
+    // 一把用过的剑永远匹配不上满耐久的模板，折损开关就成了摆设。
+    // 只在模板真有耐久时才动匹配模式——没有 MAX_DAMAGE 的条目折损本来就不生效，
+    // 不该顺手把管理员设好的匹配模式改掉
+    if (value && hasDurability() && match == SellMatch.STRICT) {
+      match = SellMatch.CONTAINS;
+    }
+  }
+
+  /**
+   * 实际生效的匹配模式
+   * <p>
+   * 开了耐久折损就一定是 {@link SellMatch#CONTAINS}——这层兜底挡住了另一种情况：
+   * 存档里被手改成 {@code durability-loss: true} + {@code match: strict}，
+   * 或者以后有人绕过 setter 直接赋值。界面与实际行为都读它，避免"显示严格、实际包含"。
+   */
+  public SellMatch effectiveMatch() {
+    return durabilityLoss() ? SellMatch.CONTAINS : match;
   }
 
   public List<String> commands() {
@@ -196,7 +217,7 @@ public final class SellEntry {
 
   /** 该实例是否命中本条目（不看 {@link #removed()}，调用方自行判断） */
   public boolean matches(@Nullable ItemStack item) {
-    return match.matches(item, template);
+    return effectiveMatch().matches(item, template);
   }
 
   /** 界面展示用的模板物品（副本，可随意加 Lore） */

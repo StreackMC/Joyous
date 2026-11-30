@@ -55,8 +55,8 @@
 ## JSell 要点
 - 命令 /jsell(gui|hand|inv|all)、/jsellworth、/jsellset；权限 joyous.commands.jsell*、joyous.jsell.admin、joyous.jsell.group.<组>.{sellable,viewable}（默认 true，动态注册，兼定价门槛）
 - 存档一组一文件 models/JSell/groups/<组名>.yml，format:2+entries:[]；组名=文件名 [a-z0-9_-]≤32；只重写 dirtyGroups；无条目且无分组设置才删文件；改分组重写两组靠 persistedGroups 快照；载入先 groups/*.yml 再并入老存档（同 id 以分组文件为准）按 createdAt 排序；只兼容已发布 0.3.0 items.yml（归 default），迁移后改名 items.legacy.bak，有解析失败不改名
-- 匹配 SellMatch.difference（0=相同）取代价最小、同价取先登记；去重 findSameTemplate(isSimilar)
-- 耐久 hasDurability()=模板带 MAX_DAMAGE；effectiveUnit()=单价×(MAX_DAMAGE−DAMAGE)/MAX_DAMAGE（按实例，缺 DAMAGE 视为满）；逐条用 sale.value()
+- 匹配 SellMatch{STRICT(isSimilar)/CONTAINS}；`difference`（0=相同）取代价最小、同价取先登记；⚠️ **CONTAINS 与 difference 都跳过 `damage` 组件**（磨损不是身份，按 `DataComponentTypes.DAMAGE.getKey()` 比对）；去重 `findSameTemplate`：普通条目 isSimilar，**折损条目摘掉双方 damage 再比**（`sameIgnoringWear`，避免附魔剑被白板条目吸收）
+- 耐久 `hasDurability()`=模板带 MAX_DAMAGE；**`effectiveMatch()`：开了 durabilityLoss 恒为 CONTAINS**（setter 强制，只在 hasDurability 时改），否则 STRICT 下磨损品永远匹配不上；`effectiveUnit()`=单价×(MAX_DAMAGE−DAMAGE)/MAX_DAMAGE（按实例，缺 DAMAGE 视为满）；逐条用 `sale.value()`
 - 托管界面物品权威，每次变动写 jsell_escrow；关界面/断线取消（原样退还+删行），崩服下次上线交付
 - 结算 jsell_tx PREPARED→COMMITTED→REFUNDED→PAID→删；PREPARED/COMMITTED 可整单退回，REFUNDED/PAID 只能按已售；交付先删库再给物品
 - 限购 jsell_usage+SUM(amount)，limitCount<=0 不限、limitSeconds<=0 终身，查询失败保守返 0；流水 SellLog+AsyncDailyLog→logs/JSell/yyyy-MM/dd.txt，唯一写入点 SellService.commit()

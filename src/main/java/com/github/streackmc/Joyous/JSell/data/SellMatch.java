@@ -15,6 +15,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import io.papermc.paper.datacomponent.DataComponentType;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 
 /**
  * 可售物品的匹配模式
@@ -140,6 +141,11 @@ public enum SellMatch {
 
     // ① 实例上多出来的数据组件
     for (DataComponentType type : item.getDataTypes()) {
+      if (isDurabilityWear(type)) {
+        // 用旧了不算「多出来的数据」：否则半损的剑总比满耐久的模板贵 1 点代价，
+        // 同样的东西会因为磨损程度被排到别的条目上去
+        continue;
+      }
       if (!template.hasData(type)) {
         cost++;
       }
@@ -260,15 +266,36 @@ public enum SellMatch {
   /**
    * 已经在手写规则里处理过的组件
    * <p>
-   * 按<b>组件键名</b>判断而不是拿常量比较：{@code CUSTOM_DATA} 这类常量并不总在 API 里暴露
-   * （1.21.8 的 {@code DataComponentTypes} 就没有），但组件本身一定会出现在 {@code getDataTypes()} 里。
+   * 有常量的（{@code damage}）直接比常量，没有常量的只能按键名判断——
+   * 1.21.8 的 {@code DataComponentTypes} 并未暴露 {@code CUSTOM_DATA}，
+   * 但组件本身一定会出现在 {@code getDataTypes()} 里。
    */
   private static boolean handledSeparately(DataComponentType type) {
+    if (isDurabilityWear(type)) {
+      return true;
+    }
     String key = type.getKey().getKey();
     return switch (key) {
       case "custom_data", "custom_name", "lore", "enchantments", "stored_enchantments" -> true;
       default -> false;
     };
+  }
+
+  /**
+   * 「用旧了」留下的痕迹
+   * <p>
+   * {@code minecraft:damage} 是已损耗的耐久，不代表物品身份：崭新的一把钻石剑和用了一半的
+   * 是<b>同一种</b>物品。模板登记时若带了非零损耗，逐组件比对就会要求实例的损耗值一字不差，
+   * 结果是「同一把剑换个人拿就卖不掉」，而开了耐久折损的条目反而永远收不到东西。
+   * <p>
+   * {@code max_damage} 与 {@code unbreakable} 不算痕迹——那是物品本身的属性，
+   * 数据包可以把它们改掉，改了就是另一种东西。
+   * <p>
+   * 这里按<b>组件键</b>比对而不是名字符串：{@code DAMAGE} 常量在 1.21.8 是存在的，
+   * 用它比自己写 {@code "damage"} 更不容易被写错或改名坑到。
+   */
+  private static boolean isDurabilityWear(DataComponentType type) {
+    return DataComponentTypes.DAMAGE.getKey().equals(type.getKey());
   }
 
   @SuppressWarnings("unchecked")
