@@ -306,6 +306,10 @@ public class JRedeemCommand {
       return 0;
     }
     send(sender, i18n.tr("jredeem.add_hand_ok", one.id(), String.valueOf(one.amount())));
+    if (one.stack() != null) {
+      // 有快照说明物品带了附魔/NBT 之类的额外组件，告诉管理员这些没被丢掉
+      send(sender, i18n.tr("jredeem.add_hand_nbt"));
+    }
     return 1;
   }
 

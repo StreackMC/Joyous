@@ -144,6 +144,11 @@ final class EntroprixItemEditPage extends AbstractGuiPage {
     lore.add(Canvas.legacy(i18n.tr("entroprix.editor.items.amount", entry.amount())));
     lore.add(Canvas.legacy(i18n.tr("entroprix.editor.items.name",
         entry.name() == null ? "-" : entry.name())));
+    if (entry.stack() != null) {
+      lore.add(Canvas.legacy(i18n.tr(entry.snapshotBroken()
+          ? "entroprix.editor.items.stack_broken"
+          : "entroprix.editor.items.stack")));
+    }
     lore.add(Canvas.legacy(""));
     lore.add(Canvas.legacy(i18n.tr("entroprix.editor.items.hint")));
     meta.lore(lore);
@@ -213,9 +218,10 @@ final class EntroprixItemEditPage extends AbstractGuiPage {
             if (at >= reward.items().size()) {
               return;
             }
+            // withName / withAmount 而不是 new RewardItem(...)：后者很容易漏掉 stack 字段，
+            // 一改名字就把附魔和 lore 洗掉
             RewardItem old = reward.items().get(at);
-            reward.items().set(at,
-                new RewardItem(old.id(), old.amount(), "unset".equalsIgnoreCase(value) ? null : value));
+            reward.items().set(at, old.withName("unset".equalsIgnoreCase(value) ? null : value));
             repaintVisible(player);
           });
       return Verdict.HANDLED;
@@ -230,8 +236,7 @@ final class EntroprixItemEditPage extends AbstractGuiPage {
             }
             try {
               int amount = Integer.parseInt(value.trim());
-              RewardItem old = reward.items().get(at);
-              reward.items().set(at, new RewardItem(old.id(), amount, old.name()));
+              reward.items().set(at, reward.items().get(at).withAmount(amount));
             } catch (NumberFormatException ignored) {
               // 非法数字保持原值
             }

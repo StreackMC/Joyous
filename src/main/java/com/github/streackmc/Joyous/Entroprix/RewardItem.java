@@ -1,5 +1,6 @@
 package com.github.streackmc.Joyous.Entroprix;
 
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -10,6 +11,7 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.github.streackmc.Joyous.utils.interact.chestui.Canvas;
 import com.github.streackmc.Joyous.utils.jlogger;
 
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -17,9 +19,24 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 /**
  * 奖励里的一件物品
  * <p>
- * v2 的奖励被拆成「指令」与「物品」两部分，这里是物品部分的最小描述：
- * <b>材质 id + 数量 + 显示名</b>。刻意不保存完整的 {@link ItemStack}——
- * 配置文件要能被人读懂、能手改，把 NBT 塞进 yml 会让它彻底失去可读性。
+ * v2 的奖励被拆成「指令」与「物品」两部分，这里是物品部分：<b>材质 id + 数量 + 显示名</b>
+ * 三个可读字段，外加一个可选的 {@code stack} 快照。
+ * <p>
+ * <b>为什么需要 {@code stack}</b>：{@code id}/{@code amount}/{@code name} 只能表达「一瓶普通药水」，
+ * 表达不了附魔、lore、耐久、{@code custom_data}、药水效果、成书内容。编辑器里 Shift+左键登记
+ * 一把附魔剑，只存这三个字段等于是存了一把白板剑。所以额外保存一份
+ * {@link ItemStack#serializeAsBytes()} 的 Base64 快照。
+ * <p>
+ * <b>为什么快照是版本安全的</b>：{@code serializeAsBytes()} 走的是 Paper 的 DataVersion 迁移路径，
+ * 字节里带版本号，{@code deserializeBytes()} 时会自动把旧版本的数据组件升级到当前版本。
+ * 真正有坑的是 {@code BukkitObjectOutputStream}（Java 原生序列化，绑死类结构）。JSell 与
+ * {@code PendingRewards} 用的也都是前一种。
+ * <p>
+ * <b>三个可读字段仍然是权威</b>：反序列化之后统一用它们覆写——{@code amount} 覆盖堆叠数、
+ * {@code id} 覆盖材质（手改了 id 就换材质）、{@code name} 非空时覆盖显示名。所以配置文件依旧
+ * 能手改，改了就算数；快照只负责补上「改不出来」的那部分组件。
+ * <p>
+ * 只有「不平凡」的物品才会写快照——一块普通铁锭、一把未损耗的空白剑仍然只有干净的三行。
  * <p>
  * 三种配置写法都认（见 {@link #from(Object)}）：
  * <pre>
@@ -29,6 +46,8 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
  *     name: "&b钻石"
  *   - "diamond 3"        # 简写：id + 数量
  *   - "diamond"          # 只有 id，数量按 1
+ *   - id: diamond_sword  # 带组件（编辑器登记附魔剑时自动产生）
+ *     stack: "AQACAAEAAAAE..."
  * </pre>
  *
  * @author Neonai
@@ -38,10 +57,23 @@ public final class RewardItem {
 
   private final String id;
   private final int amount;
+  /** 用户显式配置的显示名；为 null 时若 {@link #stack} 里有名字就用它 */
   @Nullable
   private final String name;
+  /** {@link ItemStack#serializeAsBytes()} 的 Base64 快照；null = 只有三个可读字段 */
+  @Nullable
+  private final String stack;
+
+  /** 反序列化结果缓存：界面每帧都取名字，不能每次都解一遍 Base64 */
+  @Nullable
+  private transient ItemStack template;
+  private transient boolean templateReady;
 
   public RewardItem(String id, int amount, @Nullable String name) {
+    this(id, amount, name, null);
+  }
+
+  public RewardItem(String id, int amount, @Nullable String name, @Nullable String encodedStack) {
     String normalized = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
     // 与 id() 的约定一致：对外只暴露不带命名空间的材质名，
     // 否则没配 name 的物品在 lore 里会显示成 "minecraft:emerald"
@@ -51,29 +83,29 @@ public final class RewardItem {
     this.id = normalized;
     this.amount = Math.max(1, amount);
     this.name = (name == null || name.isBlank()) ? null : name;
+    this.stack = (encodedStack == null || encodedStack.isBlank()) ? null : encodedStack.trim();
   }
 
-  /** 从一件真实物品登记一条（编辑器用：取材质、堆叠数与自定义显示名） */
+  /**
+   * 从一件真实物品登记一条（编辑器 / {@code /jredeem add hand} 用）
+   * <p>
+   * 只有「不平凡」的物品才写快照：与一个同材质的全新物品 {@code isSimilar} 就说明没有额外组件，
+   * 此时保持三行可读配置；否则把完整组件序列化进 {@code stack}。
+   */
   public static RewardItem of(ItemStack stack) {
     String id = stack.getType().getKey().getKey();
-    String display = null;
-    ItemMeta meta = stack.getItemMeta();
-    if (meta != null && meta.hasDisplayName()) {
-      var component = meta.displayName();
-      if (component != null) {
-        String plain = PlainTextComponentSerializer.plainText().serialize(component);
-        if (!plain.isBlank()) {
-          display = plain;
-        }
-      }
-    }
-    return new RewardItem(id, Math.max(1, stack.getAmount()), display);
+    int amount = Math.max(1, stack.getAmount());
+    String encoded = isPlain(stack) ? null : encode(stack);
+    // 有快照时不再单独抽纯文本显示名：颜色/斜体这些只有 stack 保得住，
+    // 抽成纯文本再写回去反而会把带色名字洗成白字
+    String display = encoded == null ? plainDisplayName(stack) : null;
+    return new RewardItem(id, amount, display, encoded);
   }
 
   /**
    * 解析一行配置
    *
-   * @param raw Map（id/amount/name）或字符串（{@code "id"} / {@code "id 数量"}）
+   * @param raw Map（id/amount/name/stack）或字符串（{@code "id"} / {@code "id 数量"}）
    * @return 解析结果；无法解析返回 null
    */
   @Nullable
@@ -101,7 +133,9 @@ public final class RewardItem {
         }
       }
       Object nameObj = map.get("name");
-      return new RewardItem(id.toString(), amount, nameObj == null ? null : nameObj.toString());
+      Object rawStack = map.get("stack");
+      return new RewardItem(id.toString(), amount, nameObj == null ? null : nameObj.toString(),
+          rawStack == null ? null : rawStack.toString());
     }
     String text = raw.toString().trim();
     if (text.isEmpty()) {
@@ -128,10 +162,31 @@ public final class RewardItem {
     return amount;
   }
 
-  /** 配置里写的显示名；没写返回 null */
+  /** 配置里写的显示名；没写返回 null（此时名字可能来自 {@link #stack}） */
   @Nullable
   public String name() {
     return name;
+  }
+
+  /** 完整物品快照（Base64）；没有则是 null */
+  @Nullable
+  public String stack() {
+    return stack;
+  }
+
+  /** 有快照但解析不出来（Base64 被改坏、或跨大版本失效），此时会退回三个可读字段 */
+  public boolean snapshotBroken() {
+    return stack != null && template() == null;
+  }
+
+  /** 换一个显示名，保留其余字段（编辑器改名字用，避免漏掉 stack） */
+  public RewardItem withName(@Nullable String newName) {
+    return new RewardItem(id, amount, newName, stack);
+  }
+
+  /** 换一个堆叠数，保留其余字段 */
+  public RewardItem withAmount(int newAmount) {
+    return new RewardItem(id, newAmount, name, stack);
   }
 
   /** 解析材质；无法解析返回 {@link Material#AIR} */
@@ -146,27 +201,62 @@ public final class RewardItem {
     return material == null ? Material.AIR : material;
   }
 
-  /** Lore 里使用的名字：优先配置的 name，否则退回材质 id */
+  /** Lore 里使用的名字：配置的 name → 快照里的显示名 → 材质 id */
   public String displayName() {
-    return name != null ? name : id;
+    if (name != null) {
+      return name;
+    }
+    ItemStack snapshot = template();
+    if (snapshot != null) {
+      String fromSnapshot = plainDisplayName(snapshot);
+      if (fromSnapshot != null) {
+        return fromSnapshot;
+      }
+    }
+    return id;
   }
 
-  /** 造一件真实物品（数量按配置，名字按配置） */
+  /**
+   * 造一件真实物品
+   * <p>
+   * 有快照就以快照为底，再用三件可读字段覆写：堆叠数、材质（手改了 id 就换）、显示名。
+   * 快照缺失或解析失败时不抛异常，降级成「材质 + 数量 + 名字」——配置永远不会因为一条坏 Base64
+   * 而整个读不出来。
+   */
   public ItemStack create() {
+    ItemStack snapshot = template();
+    if (snapshot != null) {
+      ItemStack out = snapshot.clone();
+      out.setAmount(amount);
+      Material material = material();
+      if (material != Material.AIR && out.getType() != material) {
+        // 手改了 id：换材质。类型一变，原有 meta 未必还兼容，交给服务端按新类型重建
+        out.setType(material);
+      }
+      if (name != null) {
+        ItemMeta meta = out.getItemMeta();
+        if (meta != null) {
+          meta.displayName(Canvas.legacy(name));
+          out.setItemMeta(meta);
+        }
+      }
+      return out;
+    }
+
     Material material = material();
     if (material == Material.AIR) {
       jlogger.warn("Entroprix 奖励物品 [%s] 不是合法材质，已跳过", id);
       material = Material.STONE;
     }
-    ItemStack stack = new ItemStack(material, amount);
+    ItemStack out = new ItemStack(material, amount);
     if (name != null) {
-      ItemMeta meta = stack.getItemMeta();
+      ItemMeta meta = out.getItemMeta();
       if (meta != null) {
-        meta.displayName(com.github.streackmc.Joyous.utils.interact.chestui.Canvas.legacy(name));
-        stack.setItemMeta(meta);
+        meta.displayName(Canvas.legacy(name));
+        out.setItemMeta(meta);
       }
     }
-    return stack;
+    return out;
   }
 
   /** 写回配置用的一行 */
@@ -179,11 +269,78 @@ public final class RewardItem {
     if (name != null) {
       map.put("name", name);
     }
+    if (stack != null) {
+      map.put("stack", stack);
+    }
     return map;
   }
 
   @Override
   public String toString() {
-    return id + " x" + amount;
+    return id + " x" + amount + (stack == null ? "" : " (+nbt)");
+  }
+
+  // ──────────────────────────────────────────────
+  // 序列化
+  // ──────────────────────────────────────────────
+
+  /**
+   * 反序列化快照（带缓存）
+   *
+   * @return 解出来的模板物品；没有快照或解析失败返回 null
+   */
+  @Nullable
+  private ItemStack template() {
+    if (templateReady) {
+      return template;
+    }
+    templateReady = true;
+    if (stack == null) {
+      return null;
+    }
+    try {
+      template = ItemStack.deserializeBytes(Base64.getDecoder().decode(stack));
+    } catch (RuntimeException e) {
+      // 换过 Minecraft 大版本、手改坏了 Base64、或者是从别处拷来的数据：
+      // 记一条警告然后退回三件可读字段，不给服务器抛异常
+      jlogger.warn("Entroprix 奖励物品 [%s] 的 stack 快照无法解析，已退回 id/amount/name：%s",
+          id, e.getMessage());
+      template = null;
+    }
+    return template;
+  }
+
+  private static String encode(ItemStack stack) {
+    try {
+      return Base64.getEncoder().encodeToString(stack.serializeAsBytes());
+    } catch (RuntimeException e) {
+      jlogger.warn("Entroprix 无法为奖励物品 [%s] 生成 stack 快照，只保存 id/amount/name：%s",
+          stack.getType(), e.getMessage());
+      return null;
+    }
+  }
+
+  /** 与同材质的全新物品相似 = 没有任何额外组件，不需要快照 */
+  private static boolean isPlain(ItemStack stack) {
+    try {
+      return stack.isSimilar(new ItemStack(stack.getType(), stack.getAmount()));
+    } catch (RuntimeException e) {
+      // 判断不了就按「有组件」处理：多存一份快照只是配置变长，不会丢数据
+      return false;
+    }
+  }
+
+  @Nullable
+  private static String plainDisplayName(ItemStack stack) {
+    ItemMeta meta = stack.getItemMeta();
+    if (meta == null || !meta.hasDisplayName()) {
+      return null;
+    }
+    var component = meta.displayName();
+    if (component == null) {
+      return null;
+    }
+    String plain = PlainTextComponentSerializer.plainText().serialize(component);
+    return plain.isBlank() ? null : plain;
   }
 }

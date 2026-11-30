@@ -119,6 +119,8 @@ entroprix:
       id: "&7材质：&f%s"
       amount: "&7数量：&f%s"
       name: "&7显示名：&f%s"
+      stack: "&d存有完整组件（附魔 / 耐久 / custom_data 等）"
+      stack_broken: "&c快照无法读取，会退回材质与数量"
       hint: "&7右键改数量 · Shift+右键改显示名 · 丢弃删除"
       name_field: "物品显示名"
       amount_field: "物品数量"
@@ -690,6 +692,7 @@ jredeem:
   add_hand_empty: "&c手上没有物品。"
   # 参数：物品 ID / 数量
   add_hand_ok: "&a已加入手持物品：&f%s &7x&f%s"
+  add_hand_nbt: "&7已连同附魔 / 耐久 / custom_data 等完整组件一起保存。"
   add_cmd_empty: "&c指令不能为空。"
   # 参数：指令
   add_cmd_ok: "&a已加入指令：&f%s"
