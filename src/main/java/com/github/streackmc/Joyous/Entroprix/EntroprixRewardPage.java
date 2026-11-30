@@ -18,6 +18,7 @@ import com.github.streackmc.Joyous.utils.interact.chestui.Click;
 import com.github.streackmc.Joyous.utils.interact.chestui.ClickPolicy;
 import com.github.streackmc.Joyous.utils.interact.chestui.InteractContainerEnum;
 import com.github.streackmc.Joyous.utils.interact.input.ChatPrompt;
+import com.github.streackmc.Joyous.utils.interact.Text;
 
 import net.kyori.adventure.text.Component;
 
@@ -93,18 +94,19 @@ final class EntroprixRewardPage extends AbstractGuiPage {
   @Override
   public void render(IPageContext ctx, Canvas canvas) {
     canvas.clear();
+    Player viewer = ctx.player();
     for (int i = 0; i < 9; i++) {
-      canvas.set(i, separator());
+      canvas.set(i, separator(viewer));
     }
     for (int i = 27; i < 45; i++) {
-      canvas.set(i, separator());
+      canvas.set(i, separator(viewer));
     }
     for (int i = 45; i < 54; i++) {
-      canvas.set(i, separator());
+      canvas.set(i, separator(viewer));
     }
 
     canvas.set(10, Canvas.button(Material.NAME_TAG, i18n.tr("entroprix.editor.field.name"),
-        List.of(i18n.tr("entroprix.editor.value", display(reward.name())),
+        List.of(i18n.tr("entroprix.editor.value", display(viewer, reward.name())),
             i18n.tr("entroprix.editor.field.name_hint"))));
     canvas.set(12, Canvas.button(Material.REDSTONE, i18n.tr("entroprix.editor.field.rate"),
         List.of(i18n.tr("entroprix.editor.value", reward.rate()),
@@ -144,12 +146,13 @@ final class EntroprixRewardPage extends AbstractGuiPage {
     return value ? i18n.tr("entroprix.editor.on") : i18n.tr("entroprix.editor.off");
   }
 
-  private static String display(String text) {
-    return text == null || text.isBlank() ? "-" : text;
+  /** 空值显示成「-」，其余先解析颜色码与 PAPI，避免颜色码被当成字面量显示 */
+  private static String display(Player viewer, String text) {
+    return text == null || text.isBlank() ? "-" : Text.resolve(viewer, text);
   }
 
-  private static ItemStack separator() {
-    return Canvas.button(Material.GRAY_STAINED_GLASS_PANE, EntroprixConf.separatorName(), List.of());
+  private static ItemStack separator(Player viewer) {
+    return EntroprixPane.separator(viewer);
   }
 
   // ──────────────────────────────────────────────

@@ -3,11 +3,12 @@ package com.github.streackmc.Joyous.Entroprix;
 import java.util.List;
 import java.util.Locale;
 
+import javax.annotation.Nullable;
+
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import com.github.streackmc.Joyous.Joyous;
 import com.github.streackmc.Joyous.utils.i18n;
@@ -26,12 +27,14 @@ import net.kyori.adventure.text.Component;
  * <p>
  * 固定 6 行，布局不随配置变化：
  * <pre>
- *   第 1 行        灰色玻璃板（分隔）
+ *   第 1 行        分隔条（材质见 display.chestui.separator）
  *   第 2~4 行      奖励格，共 27 格
- *   第 5 行        灰色玻璃板（分隔）
- *   第 6 行        上一页 / 关闭 / 下一页，其余为灰色玻璃板
+ *   第 5 行        分隔条
+ *   第 6 行        上一页 / 关闭 / 下一页，其余为分隔条
  * </pre>
  * 每个奖励格在打开时就开始倒计时，倒计时长短由该奖励所属档位决定；走完就显示奖励图标。
+ * 占位物品（材质 / 文字颜色 / item_model）全部由 {@code display.chestui.placeholder} 与
+ * {@code display.kinds.*} 声明，代码只决定「现在该用哪一档」。
  * <b>点击奖励格不做任何事</b>——奖励不看玩家点没点，关掉界面即视为全部领取。
  *
  * @author Neonai
@@ -64,8 +67,6 @@ final class RewardSearchPage extends AbstractGuiPage {
   private Player viewer;
   /** 每个槽位上一次真正写下去的「样子」，用来跳过没有变化的刷新 */
   private String[] lastFrames;
-  /** 三档位各一条「搜索中」说明文本：每帧都要用，但内容只与档位有关，预先生成 */
-  private final String[] loreByKind = new String[RewardKind.values().length];
 
   RewardSearchPage(List<Reward> rewards, boolean preview, String sessionId) {
     this.rewards = List.copyOf(rewards);
@@ -79,10 +80,6 @@ final class RewardSearchPage extends AbstractGuiPage {
     for (int i = 0; i < size; i++) {
       this.durations[i] = rewards.get(i).kind().searchSeconds();
       this.endsAt[i] = 0L;
-    }
-    for (RewardKind kind : RewardKind.values()) {
-      this.loreByKind[kind.ordinal()] = i18n.tr("entroprix.gui.searching",
-          String.format(Locale.ROOT, "%.1f", kind.searchSeconds()));
     }
   }
 
@@ -156,7 +153,7 @@ final class RewardSearchPage extends AbstractGuiPage {
       if (index >= rewards.size()) {
         break;
       }
-      canvas.set(CONTENT_FROM + i, frameOf(index, System.currentTimeMillis()));
+      canvas.set(CONTENT_FROM + i, itemOf(index, specOf(index, System.currentTimeMillis())));
     }
 
     canvas.set(SLOT_PREV, nav(hasPrev(), Material.ARROW, i18n.tr("entroprix.gui.prev")));
@@ -188,36 +185,52 @@ final class RewardSearchPage extends AbstractGuiPage {
   }
 
   /** 灰色玻璃板：分隔条与不可用按钮共用 */
-  private static ItemStack separator() {
-    return Canvas.button(Material.GRAY_STAINED_GLASS_PANE, EntroprixConf.separatorName(), List.of());
+  private ItemStack separator() {
+    return EntroprixPane.separator(viewer);
   }
 
   /**
-   * 某一格此刻应该长什么样
+   * 某一格此刻的「样子描述」
    * <p>
-   * 三态：已揭晓 → 奖励图标；倒计时中 → 白色（或紧急时档位色）玻璃板 + 剩余秒数。
+   * 把它和物品构造分开：每帧都要判断「变化了没有」，但只有真的变了才需要造一件物品。
+   * 已揭晓的格子用 {@code r<index>} 作为键——它的样子不会随时间变。
    */
-  private ItemStack frameOf(int index, long now) {
-    Reward reward = rewards.get(index);
-    if (revealed[index]) {
-      return reward.displayItem();
-    }
-    long remain = Math.max(0L, endsAt[index] - now);
-    double urgentWindow = EntroprixConf.urgentSeconds();
-    boolean urgent = urgentWindow > 0 && remain / 1000.0 <= urgentWindow;
-    RewardKind kind = reward.kind();
+  private record Spec(@Nullable Material material, @Nullable String name, String key,
+      boolean revealed) {
+  }
 
-    String color = urgent ? kind.color() : "&f";
-    String text = String.format(Locale.ROOT, urgent ? "%.1f s" : "%.0f s", remain / 1000.0);
-    Material material = urgent ? kind.glass() : Material.WHITE_STAINED_GLASS_PANE;
-    ItemStack item = new ItemStack(material);
-    ItemMeta meta = item.getItemMeta();
-    if (meta != null) {
-      meta.displayName(Canvas.legacy(color + text));
-      meta.lore(List.of(Canvas.legacy(loreByKind[kind.ordinal()])));
-      item.setItemMeta(meta);
+  /**
+   * 算出某一格此刻该长什么样
+   * <p>
+   * 两态：已揭晓 → 奖励图标；倒计时中 → 占位玻璃板 + 剩余秒数。
+   * 材质、文字颜色、模型全部来自配置，代码只负责「现在该用哪一档」。
+   */
+  private Spec specOf(int index, long now) {
+    if (revealed[index]) {
+      return new Spec(null, null, "r" + index, true);
     }
-    return item;
+    Reward reward = rewards.get(index);
+    RewardKind kind = reward.kind();
+    long remain = Math.max(0L, endsAt[index] - now);
+    double remainSeconds = remain / 1000.0;
+    double urgentWindow = EntroprixConf.urgentSeconds();
+    boolean urgent = urgentWindow > 0 && remainSeconds <= urgentWindow;
+
+    // 紧急阶段才升到 0.1s 精度：平时整秒变化，重复帧会被调用方丢掉
+    String seconds = String.format(Locale.ROOT, urgent ? "%.1f" : "%.0f", remainSeconds);
+    String name = EntroprixConf.searchingName(kind, urgent, seconds);
+    Material material = urgent ? kind.glass() : EntroprixConf.placeholderMaterial();
+    return new Spec(material, name, material.name() + "|" + name, false);
+  }
+
+  /** 按描述造出真正的物品 */
+  private ItemStack itemOf(int index, Spec spec) {
+    if (spec.revealed()) {
+      return rewards.get(index).displayItem(viewer);
+    }
+    RewardKind kind = rewards.get(index).kind();
+    return EntroprixPane.searching(kind, spec.material(), spec.name(),
+        EntroprixConf.placeholderLore(), viewer);
   }
 
   // ──────────────────────────────────────────────
@@ -330,26 +343,14 @@ final class RewardSearchPage extends AbstractGuiPage {
       if (!revealed[index] && now >= endsAt[index]) {
         revealed[index] = true;
       }
-      ItemStack item = frameOf(index, now);
-      String frame = frameKey(index, item);
-      if (frame.equals(lastFrames[i])) {
+      Spec spec = specOf(index, now);
+      if (spec.key().equals(lastFrames[i])) {
         continue;
       }
-      lastFrames[i] = frame;
-      view.setItem(CONTENT_FROM + i, item);
+      lastFrames[i] = spec.key();
+      view.setItem(CONTENT_FROM + i, itemOf(index, spec));
     }
     // 直接写 Inventory 就足以同步给客户端；不要 updateInventory——它会把玩家背包整体重发，
     // 每两刻一次既浪费又容易和光标状态打架
-  }
-
-  private String frameKey(int index, ItemStack item) {
-    if (revealed[index]) {
-      return "r" + index;
-    }
-    ItemMeta meta = item.getItemMeta();
-    String name = meta == null || meta.displayName() == null ? ""
-        : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-            .serialize(meta.displayName());
-    return item.getType().name() + "|" + name;
   }
 }

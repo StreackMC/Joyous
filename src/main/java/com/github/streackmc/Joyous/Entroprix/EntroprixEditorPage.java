@@ -87,10 +87,10 @@ public final class EntroprixEditorPage extends AbstractGuiPage {
   public void render(IPageContext ctx, Canvas canvas) {
     canvas.clear();
     for (int i = 0; i < 9; i++) {
-      canvas.set(i, separator());
+      canvas.set(i, separator(ctx.player()));
     }
     for (int i = 45; i < 54; i++) {
-      canvas.set(i, separator());
+      canvas.set(i, separator(ctx.player()));
     }
 
     List<Reward> rewards = RewardPools.rewards(pool);
@@ -100,7 +100,7 @@ public final class EntroprixEditorPage extends AbstractGuiPage {
       if (index >= rewards.size()) {
         break;
       }
-      canvas.set(CONTENT_FROM + i, card(rewards.get(index)));
+      canvas.set(CONTENT_FROM + i, card(rewards.get(index), ctx.player()));
     }
 
     if (page > 0) {
@@ -119,13 +119,13 @@ public final class EntroprixEditorPage extends AbstractGuiPage {
     return Math.max(1, (total + PER_PAGE - 1) / PER_PAGE);
   }
 
-  private static ItemStack separator() {
-    return Canvas.button(Material.GRAY_STAINED_GLASS_PANE, EntroprixConf.separatorName(), List.of());
+  private static ItemStack separator(Player viewer) {
+    return EntroprixPane.separator(viewer);
   }
 
   /** 一条奖励的卡片：图标 + 编辑信息 */
-  private static ItemStack card(Reward reward) {
-    ItemStack item = reward.displayItem();
+  private static ItemStack card(Reward reward, Player viewer) {
+    ItemStack item = reward.displayItem(viewer);
     ItemMeta meta = item.getItemMeta();
     if (meta == null) {
       return item;

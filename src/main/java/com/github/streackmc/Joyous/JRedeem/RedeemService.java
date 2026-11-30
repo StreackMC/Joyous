@@ -100,7 +100,7 @@ public final class RedeemService {
     }
 
     executeCommands(player, cdk.reward().cmd());
-    giveItems(player, cdk.reward().createItems());
+    giveItems(player, cdk.reward().createItems(player));
     int count = cdk.playerCount(playerId);
     jlogger.info("JRedeem %s(%s) 兑换了 %s（本人第 %s 次，全服累计 %s 次）",
         player.getName(), playerId, cdk.code(), count, cdk.hasFulfill());

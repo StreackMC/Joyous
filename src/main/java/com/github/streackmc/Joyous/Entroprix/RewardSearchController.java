@@ -48,7 +48,7 @@ public final class RewardSearchController {
     }
     String sessionId = UUID.randomUUID().toString().substring(0, 8);
     if (!preview) {
-      List<ItemStack> items = flatten(rewards);
+      List<ItemStack> items = flatten(rewards, player);
       if (items.isEmpty()) {
         // 全是纯指令奖励：没有东西可展示，直接跑完
         return;
@@ -80,7 +80,7 @@ public final class RewardSearchController {
     // 先删记录再给物品：宁可极小概率丢一次，也不要「发了但记录还在」导致下次重复发放
     List<ItemStack> items = PendingRewards.take(player.getUniqueId(), sessionId);
     if (items.isEmpty()) {
-      items = flatten(rewards);
+      items = flatten(rewards, player);
     }
     give(player, items);
   }
@@ -90,14 +90,23 @@ public final class RewardSearchController {
     if (player == null || rewards == null || rewards.isEmpty()) {
       return;
     }
-    give(player, flatten(rewards));
+    give(player, flatten(rewards, player));
   }
 
   /** 把所有奖励的物品摊平成一个列表 */
   static List<ItemStack> flatten(List<Reward> rewards) {
+    return flatten(rewards, null);
+  }
+
+  /**
+   * 把所有奖励的物品摊平成一个列表
+   *
+   * @param viewer 解析物品显示名里的 PAPI 用，可为 null
+   */
+  static List<ItemStack> flatten(List<Reward> rewards, @Nullable Player viewer) {
     List<ItemStack> items = new ArrayList<>();
     for (Reward reward : rewards) {
-      items.addAll(reward.createItems());
+      items.addAll(reward.createItems(viewer));
     }
     return items;
   }

@@ -112,11 +112,20 @@ public final class RedeemReward {
     return true;
   }
 
-  /** 造一份真实的物品列表（发放用） */
+  /** 造一份真实的物品列表（发放用；不解析 PAPI） */
   public List<ItemStack> createItems() {
+    return createItems(null);
+  }
+
+  /**
+   * 造一份真实的物品列表（发放用）
+   *
+   * @param viewer 解析物品显示名里的 PAPI 用，可为 null
+   */
+  public List<ItemStack> createItems(@Nullable org.bukkit.entity.Player viewer) {
     List<ItemStack> out = new ArrayList<>(item.size());
     for (RewardItem one : item) {
-      out.add(one.create());
+      out.add(one.create(viewer));
     }
     return out;
   }

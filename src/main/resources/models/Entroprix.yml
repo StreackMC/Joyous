@@ -32,23 +32,60 @@ display:
     # 界面刷新间隔（刻），2 刻 = 10fps
     update-interval-ticks: 2
     title: "&b熵流流转产物"
-    # 灰色玻璃板分隔条与空按钮的显示名，留一个空格就是「没有字」
-    separator-name: " "
+
+    ## 占位物品（搜索中的玻璃板）
+    # 键名与 JwardChest.placeholder 一致，资源包约定也一致：
+    # 插件只写 item_model + custom_model_data.strings 两个字段，
+    #   strings[0] = 品质：档位 key（common / normal / up）；分隔条为下面的 none-rarity
+    #   strings[1] = 状态：searching（搜索中）/ separator（分隔条）
+    # 资源包用 minecraft:select 读这两个字符串决定贴图，插件不按状态挑模型键。
+    placeholder:
+      # 显示名模板，%s = 剩余秒数。
+      # 模板里不写颜色码时自动套色：平时用下面的 color，进入紧急窗口后用该档位的 color。
+      # 自己写了颜色码就以模板为准（插件不再追加）。
+      name: "%s s"
+      # Lore（每行支持 & 颜色码与 PAPI；[] 表示不写 Lore）
+      lore:
+        - "&7搜索中…"
+      # 所有占位共用的 item_model 键；档位可以用自己的 item-model 覆盖。
+      # 留空 = 不写任何模型组件（客户端显示材质本色）；没配资源包时请保持留空，
+      # 否则物品会因为找不到模型而显示成「缺失模型」的紫黑格。
+      item-model: ""
+      # 平时的占位材质与文字颜色（未进入紧急窗口时）
+      id: WHITE_STAINED_GLASS_PANE
+      color: "&f"
+      # 写在 custom_model_data.strings[0] 里、表示「没有品质」的值（分隔条用）
+      none-rarity: "none"
+
+    ## 分隔条（第 1 / 5 / 6 行铺的那种玻璃板）
+    separator:
+      id: GRAY_STAINED_GLASS_PANE
+      name: " "
+      lore: []
+      item-model: ""
 
   kinds:
-    # 三类奖励的配色与揭晓时长；键名固定为 common / normal / up
-    # 颜色同时决定「搜索中」文字与紧急着色时的玻璃板颜色
+    # 三类奖励的占位与揭晓参数；键名固定为 common / normal / up
+    # 每档声明：id（占位材质，进入紧急窗口时用）、color（文字颜色）、item-model（占位模型）
+    # * id 没写时按 color 推一个玻璃板（老配置的兼容行为）
+    # * item-model 留空继承 placeholder.item-model
     common:
       name: "普通"
+      id: WHITE_STAINED_GLASS_PANE
       color: "&f"
+      item-model: ""
       search-seconds: 1.5
     normal:
       name: "小保底"
+      id: LIGHT_BLUE_STAINED_GLASS_PANE
       color: "&b"
+      item-model: ""
       search-seconds: 1.5
     up:
       name: "大保底"
+      id: ORANGE_STAINED_GLASS_PANE
       color: "&6"
+      item-model: ""
       search-seconds: 1.5
 
 ## 保底 (guarantee)

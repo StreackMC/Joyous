@@ -11,7 +11,7 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import com.github.streackmc.Joyous.utils.interact.chestui.Canvas;
+import com.github.streackmc.Joyous.utils.interact.Text;
 import com.github.streackmc.Joyous.utils.jlogger;
 
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -224,6 +224,15 @@ public final class RewardItem {
    * 而整个读不出来。
    */
   public ItemStack create() {
+    return create(null);
+  }
+
+  /**
+   * 造一件真实物品（显示名里的 PAPI 用 {@code viewer} 解析）
+   *
+   * @param viewer 解析上下文，可为 null
+   */
+  public ItemStack create(@Nullable org.bukkit.entity.Player viewer) {
     ItemStack snapshot = template();
     if (snapshot != null) {
       ItemStack out = snapshot.clone();
@@ -236,7 +245,7 @@ public final class RewardItem {
       if (name != null) {
         ItemMeta meta = out.getItemMeta();
         if (meta != null) {
-          meta.displayName(Canvas.legacy(name));
+          meta.displayName(Text.component(viewer, name));
           out.setItemMeta(meta);
         }
       }
@@ -252,7 +261,7 @@ public final class RewardItem {
     if (name != null) {
       ItemMeta meta = out.getItemMeta();
       if (meta != null) {
-        meta.displayName(Canvas.legacy(name));
+        meta.displayName(Text.component(viewer, name));
         out.setItemMeta(meta);
       }
     }

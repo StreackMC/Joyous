@@ -68,6 +68,8 @@ entroprix:
     close_hint: "&7"
     page: "&7第 %s / %s 页"
     searching: "&7???"
+    # 奖励图标上「含有 N 个奖励：」那一行；下面逐条列出物品名
+    reward_lore: "&f含有 %s 个奖励："
     # claimed: ""
     pending: "&e你有 &f%s &e件上次没发完的奖励，已放入背包"
   editor:

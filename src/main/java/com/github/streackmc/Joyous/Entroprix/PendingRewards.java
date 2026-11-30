@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import com.github.streackmc.Joyous.utils.i18n;
+import com.github.streackmc.Joyous.utils.interact.Text;
 import com.github.streackmc.Joyous.utils.jlogger;
 import com.github.streackmc.StreackLib.types.SConfig;
 
@@ -134,7 +135,7 @@ public final class PendingRewards {
         player.getWorld().dropItemNaturally(player.getLocation(), rest);
       }
     }
-    player.sendMessage(i18n.tr("entroprix.gui.pending", all.size()));
+    player.sendMessage(Text.legacy(i18n.tr("entroprix.gui.pending", all.size())));
   }
 
   // ──────────────────────────────────────────────

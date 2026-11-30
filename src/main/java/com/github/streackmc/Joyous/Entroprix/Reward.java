@@ -10,10 +10,12 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import com.github.streackmc.Joyous.utils.interact.chestui.Canvas;
+import com.github.streackmc.Joyous.utils.i18n;
+import com.github.streackmc.Joyous.utils.interact.Text;
 
 /**
  * 一个奖励条目（v2 结构）
@@ -252,8 +254,9 @@ public final class Reward {
   /**
    * 图标上的 Lore
    * <p>
-   * 有物品时：第一行 {@code &f含有 X 个奖励：}，后面每行一件物品的名字；
-   * 只有指令、没有物品时：一行空字符串。
+   * 有物品时：第一行「含有 X 个奖励：」，后面每行一件物品的名字；
+   * 只有指令、没有物品时：一行空字符串。首行文案走 i18n，物品名保持配置原样
+   * （颜色码与 PAPI 由渲染方统一解析）。
    */
   public List<String> lore() {
     List<String> lore = new ArrayList<>();
@@ -261,33 +264,55 @@ public final class Reward {
       lore.add("");
       return lore;
     }
-    lore.add("&f含有 " + items.size() + " 个奖励：");
+    lore.add(i18n.tr("entroprix.gui.reward_lore", items.size()));
     for (RewardItem item : items) {
       lore.add(item.displayName());
     }
     return lore;
   }
 
-  /** 弹窗里真正摆出来的那件图标物品 */
+  /** 弹窗里真正摆出来的那件图标物品（标题与 Lore 不解析 PAPI） */
   public ItemStack displayItem() {
+    return displayItem(null);
+  }
+
+  /**
+   * 弹窗里真正摆出来的那件图标物品
+   * <p>
+   * 名字与 Lore 都在这里统一过 {@link Text#component(Player, String)}：{@code &} 颜色码、
+   * PAPI 占位符一次解析完，不会再出现「配置里写了颜色但界面上是字面量」。
+   *
+   * @param viewer 解析 PAPI 用，可为 null
+   */
+  public ItemStack displayItem(@Nullable Player viewer) {
     ItemStack stack = new ItemStack(iconMaterial());
     ItemMeta meta = stack.getItemMeta();
     if (meta != null) {
-      meta.displayName(Canvas.legacy(name.isBlank() ? "&f" + iconMaterial().getKey().getKey() : name));
-      meta.lore(lore().stream().map(Canvas::legacy).toList());
+      String label = name.isBlank() ? "&f" + iconMaterial().getKey().getKey() : name;
+      meta.displayName(Text.component(viewer, label));
+      meta.lore(lore().stream().map(line -> Text.component(viewer, line)).toList());
       stack.setItemMeta(meta);
     }
     return stack;
   }
 
-  /** 把本奖励的所有物品克隆一份出来（发放用） */
+  /** 把本奖励的所有物品克隆一份出来（发放用；不解析 PAPI） */
   public List<ItemStack> createItems() {
+    return createItems(null);
+  }
+
+  /**
+   * 把本奖励的所有物品克隆一份出来（发放用）
+   *
+   * @param viewer 解析物品显示名里的 PAPI 用，可为 null
+   */
+  public List<ItemStack> createItems(@Nullable Player viewer) {
     if (items.isEmpty()) {
       return Collections.emptyList();
     }
     List<ItemStack> out = new ArrayList<>(items.size());
     for (RewardItem item : items) {
-      out.add(item.create());
+      out.add(item.create(viewer));
     }
     return out;
   }

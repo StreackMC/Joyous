@@ -9,6 +9,7 @@ import com.github.streackmc.Joyous.Joyous;
 import com.github.streackmc.Joyous.Joyous.PermDef;
 import com.github.streackmc.Joyous.utils.i18n;
 import com.github.streackmc.Joyous.utils.interact.PageArbiter;
+import com.github.streackmc.Joyous.utils.interact.Text;
 import com.github.streackmc.Joyous.utils.interact.PagePriorityEnum;
 import com.github.streackmc.Joyous.utils.jlogger;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -119,11 +120,11 @@ public class EntroprixCommand {
     String pool = StringArgumentType.getString(ctx, "pool");
     CommandSender sender = ctx.getSource().getSender();
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(i18n.tr("entroprix.editor.player_only"));
+      sender.sendMessage(Text.legacy(i18n.tr("entroprix.editor.player_only")));
       return 0;
     }
     if (!RewardPools.exists(pool)) {
-      sender.sendMessage(i18n.tr("entroprix.pool.unknown", pool));
+      sender.sendMessage(Text.legacy(i18n.tr("entroprix.pool.unknown", pool)));
       return 0;
     }
     PageArbiter.get().open(player, new EntroprixEditorPage(pool), PagePriorityEnum.REPLACE);
@@ -139,13 +140,13 @@ public class EntroprixCommand {
       player = ctx.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource()).getFirst();
     } catch (CommandSyntaxException e) {
       jlogger.debug("无法设置为指定玩家触发抽卡：%s", e.getLocalizedMessage(), e);
-      sender.sendMessage(i18n.tr("system.command.player_loss"), e.getLocalizedMessage());
+      sender.sendMessage(Text.legacy(i18n.tr("system.command.player_loss", e.getLocalizedMessage())));
       return 0;
     }
     try {
       EntroprixMain.roll(player, name, times);
     } catch (Exception e) {
-      sender.sendMessage(e.getLocalizedMessage());
+      sender.sendMessage(Text.legacy(e.getLocalizedMessage()));
       jlogger.severe("无法为 %s 在卡池 [%s] 中抽卡：%s", player.getName(), name, e.getLocalizedMessage(), e);
       return 0;
     }
@@ -166,18 +167,20 @@ public class EntroprixCommand {
       player = ctx.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource()).getFirst();
     } catch (CommandSyntaxException e) {
       jlogger.debug("无法设置为指定玩家设置保底状态：%s", e.getLocalizedMessage(), e);
-      sender.sendMessage(i18n.tr("system.command.player_loss"), e.getLocalizedMessage());
+      sender.sendMessage(Text.legacy(i18n.tr("system.command.player_loss", e.getLocalizedMessage())));
       return 0;
     }
 
     switch (type) {
       case GUARANTEE_TYPE.COUNTS:
         EntroprixMain.Guarantee.setCounts(player, name, times);
-        sender.sendMessage(i18n.tr("entroprix.set.tries", LegacyComponentSerializer.legacySection().serialize(player.displayName()), name, times));
+        sender.sendMessage(Text.legacy(i18n.tr("entroprix.set.counts",
+            LegacyComponentSerializer.legacySection().serialize(player.displayName()), name, times)));
         return 1;
       case GUARANTEE_TYPE.TRIES:
         EntroprixMain.Guarantee.setTries(player, name, times);
-        sender.sendMessage(i18n.tr("entroprix.set.counts", LegacyComponentSerializer.legacySection().serialize(player.displayName()), name, times));
+        sender.sendMessage(Text.legacy(i18n.tr("entroprix.set.tries",
+            LegacyComponentSerializer.legacySection().serialize(player.displayName()), name, times)));
         return 1;
       default:
         return 0;
@@ -193,12 +196,13 @@ public class EntroprixCommand {
       player = ctx.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource()).getFirst();
     } catch (CommandSyntaxException e) {
       jlogger.debug("无法设置为指定玩家设置保底状态：%s", e.getLocalizedMessage(), e);
-      sender.sendMessage(i18n.tr("system.command.player_loss"), e.getLocalizedMessage());
+      sender.sendMessage(Text.legacy(i18n.tr("system.command.player_loss", e.getLocalizedMessage())));
       return 0;
     }
     EntroprixMain.Guarantee.setCounts(player, name, 0);
     EntroprixMain.Guarantee.setTries(player, name, 0);
-    sender.sendMessage(i18n.tr("entroprix.set.reset", LegacyComponentSerializer.legacySection().serialize(player.displayName()), name));
+    sender.sendMessage(Text.legacy(i18n.tr("entroprix.set.reset",
+        LegacyComponentSerializer.legacySection().serialize(player.displayName()), name)));
     return 1;
   }
 
@@ -211,7 +215,7 @@ public class EntroprixCommand {
       player = ctx.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource()).getFirst();
     } catch (CommandSyntaxException e) {
       jlogger.debug("无法获取玩家的保底状态：%s", e.getLocalizedMessage(), e);
-      sender.sendMessage(i18n.tr("system.command.player_loss"), e.getLocalizedMessage());
+      sender.sendMessage(Text.legacy(i18n.tr("system.command.player_loss", e.getLocalizedMessage())));
       return 0;
     }
 
@@ -225,13 +229,13 @@ public class EntroprixCommand {
 
     switch (type) {
       case "":
-        sender.sendMessage(i18n.tr("entroprix.get.normal", who, counts_times, name, tries_times));
+        sender.sendMessage(Text.legacy(i18n.tr("entroprix.get.normal", who, counts_times, name, tries_times)));
         return 1;
       case GUARANTEE_TYPE.COUNTS:
-        sender.sendMessage(i18n.tr("entroprix.get.tries", who, name, counts_times));
+        sender.sendMessage(Text.legacy(i18n.tr("entroprix.get.counts", who, name, counts_times)));
         return counts_times;
       case GUARANTEE_TYPE.TRIES:
-        sender.sendMessage(i18n.tr("entroprix.get.counts", who, name, tries_times));
+        sender.sendMessage(Text.legacy(i18n.tr("entroprix.get.tries", who, name, tries_times)));
         return tries_times;
       default:
         return 0;

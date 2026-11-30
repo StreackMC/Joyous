@@ -11,8 +11,10 @@ import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.entity.Player;
 
 import com.github.streackmc.Joyous.Joyous;
+import com.github.streackmc.Joyous.utils.interact.Text;
 import com.github.streackmc.Joyous.utils.jlogger;
-import com.github.streackmc.StreackLib.utils.MCColor;
+
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
  * 进度（advancement）弹窗
@@ -57,7 +59,7 @@ public final class AdvancementToast {
     }
     Advancement advancement = Bukkit.getAdvancement(key);
     if (advancement == null) {
-      advancement = register(key, reward);
+      advancement = register(key, reward, player);
     }
     if (advancement == null) {
       return;
@@ -102,17 +104,25 @@ public final class AdvancementToast {
         "reward_" + Integer.toHexString(seed.hashCode()).toLowerCase(Locale.ROOT));
   }
 
-  /** 运行时注册一条隐藏成就；失败则整体降级 */
-  private static Advancement register(NamespacedKey key, Reward reward) {
+  /**
+   * 运行时注册一条隐藏成就；失败则整体降级
+   * <p>
+   * 标题是<b>文本组件</b>而不是字符串：成就的 {@code display.title} 按组件解析，
+   * 直接把带 {@code §} 的字符串塞进去只会原样显示颜色码。这里先把奖励名解析成纯文本
+   * （PAPI + 颜色码都过一遍），再用档位颜色拼成 {@code {"text":…,"color":…}}。
+   */
+  private static Advancement register(NamespacedKey key, Reward reward, Player player) {
     String icon = reward.iconMaterial().getKey().getKey();
-    String title = MCColor.parse(EntroprixConf.kindColor(reward.kind()) + safeName(reward));
+    String plain = PlainTextComponentSerializer.plainText()
+        .serialize(Text.component(player, safeName(reward)));
+    String color = jsonColor(EntroprixConf.kindColor(reward.kind()));
     String json = """
         {
           "criteria": {"trigger": {"trigger": "minecraft:impossible"}},
           "display": {
             "icon": {"id": "minecraft:%s"},
-            "title": "%s",
-            "description": "",
+            "title": {"text": "%s", "color": "%s"},
+            "description": {"text": ""},
             "frame": "task",
             "background": "minecraft:textures/block/stone.png",
             "show_toast": true,
@@ -120,7 +130,7 @@ public final class AdvancementToast {
             "hidden": true
           }
         }
-        """.formatted(icon, escape(title));
+        """.formatted(icon, escape(plain), color);
     try {
       Advancement advancement = Bukkit.getUnsafe().loadAdvancement(key, json);
       if (advancement == null) {
@@ -148,5 +158,40 @@ public final class AdvancementToast {
 
   private static String escape(String text) {
     return text.replace("\\", "\\\\").replace("\"", "\\\"");
+  }
+
+  /**
+   * 原版遗留颜色码 → 成就 JSON 里的颜色名
+   * <p>
+   * {@code display.title} 是组件而不是字符串，颜色必须写成组件字段；认不出来的码按白色处理。
+   */
+  private static String jsonColor(String legacy) {
+    char code = 'f';
+    if (legacy != null) {
+      for (int i = 0; i + 1 < legacy.length(); i++) {
+        char c = legacy.charAt(i);
+        if (c == '&' || c == '\u00a7') {
+          code = Character.toLowerCase(legacy.charAt(i + 1));
+        }
+      }
+    }
+    return switch (code) {
+      case '0' -> "black";
+      case '1' -> "dark_blue";
+      case '2' -> "dark_green";
+      case '3' -> "dark_aqua";
+      case '4' -> "dark_red";
+      case '5' -> "dark_purple";
+      case '6' -> "gold";
+      case '7' -> "gray";
+      case '8' -> "dark_gray";
+      case '9' -> "blue";
+      case 'a' -> "green";
+      case 'b' -> "aqua";
+      case 'c' -> "red";
+      case 'd' -> "light_purple";
+      case 'e' -> "yellow";
+      default -> "white";
+    };
   }
 }

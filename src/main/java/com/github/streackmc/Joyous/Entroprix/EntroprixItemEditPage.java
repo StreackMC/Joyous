@@ -20,6 +20,7 @@ import com.github.streackmc.Joyous.utils.interact.chestui.Click;
 import com.github.streackmc.Joyous.utils.interact.chestui.ClickPolicy;
 import com.github.streackmc.Joyous.utils.interact.chestui.InteractContainerEnum;
 import com.github.streackmc.Joyous.utils.interact.input.ChatPrompt;
+import com.github.streackmc.Joyous.utils.interact.Text;
 
 import net.kyori.adventure.text.Component;
 
@@ -105,10 +106,10 @@ final class EntroprixItemEditPage extends AbstractGuiPage {
       if (index >= items.size()) {
         break;
       }
-      canvas.set(i, card(items.get(index), index));
+      canvas.set(i, card(items.get(index), index, ctx.player()));
     }
     for (int i = 45; i < 54; i++) {
-      canvas.set(i, separator());
+      canvas.set(i, separator(ctx.player()));
     }
     if (page > 0) {
       canvas.set(SLOT_PREV, Canvas.button(Material.ARROW, i18n.tr("entroprix.editor.prev"),
@@ -128,12 +129,12 @@ final class EntroprixItemEditPage extends AbstractGuiPage {
     return Math.max(1, (reward.items().size() + PER_PAGE - 1) / PER_PAGE);
   }
 
-  private static ItemStack separator() {
-    return Canvas.button(Material.GRAY_STAINED_GLASS_PANE, EntroprixConf.separatorName(), List.of());
+  private static ItemStack separator(Player viewer) {
+    return EntroprixPane.separator(viewer);
   }
 
-  private static ItemStack card(RewardItem entry, int index) {
-    ItemStack item = entry.create();
+  private static ItemStack card(RewardItem entry, int index, Player viewer) {
+    ItemStack item = entry.create(viewer);
     ItemMeta meta = item.getItemMeta();
     if (meta == null) {
       return item;
@@ -143,7 +144,7 @@ final class EntroprixItemEditPage extends AbstractGuiPage {
     lore.add(Canvas.legacy(i18n.tr("entroprix.editor.items.id", entry.id())));
     lore.add(Canvas.legacy(i18n.tr("entroprix.editor.items.amount", entry.amount())));
     lore.add(Canvas.legacy(i18n.tr("entroprix.editor.items.name",
-        entry.name() == null ? "-" : entry.name())));
+        entry.name() == null ? "-" : Text.resolve(viewer, entry.name()))));
     if (entry.stack() != null) {
       lore.add(Canvas.legacy(i18n.tr(entry.snapshotBroken()
           ? "entroprix.editor.items.stack_broken"

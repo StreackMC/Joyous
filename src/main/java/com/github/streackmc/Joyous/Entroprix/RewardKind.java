@@ -47,7 +47,7 @@ public enum RewardKind {
     };
   }
 
-  /** 档位配色（已转成 {@code §} 颜色码） */
+  /** 档位配色（配置原样，可能是 {@code &} 写法；渲染时统一交给 {@code Text} 解析） */
   public String color() {
     return EntroprixConf.kindColor(this);
   }
@@ -58,36 +58,20 @@ public enum RewardKind {
   }
 
   /**
-   * 「进入紧急窗口」时占位玻璃板的材质
+   * 「进入紧急窗口」时占位物品的材质
    * <p>
-   * 直接由配置的颜色码推出来：{@code &c} → 红色玻璃板、{@code &6} → 橙色玻璃板……
-   * 让「颜色」这一个配置项同时决定文字与玻璃板，不再要求管理员两边各写一遍。
+   * 取自 {@code display.kinds.<key>.id}；没配时按颜色码推一个玻璃板（老配置的兼容行为）。
    */
   public Material glass() {
-    String color = color();
-    char code = 'f';
-    for (int i = 0; i + 1 < color.length(); i++) {
-      if (color.charAt(i) == '\u00a7') {
-        code = Character.toLowerCase(color.charAt(i + 1));
-      }
-    }
-    return switch (code) {
-      case '0' -> Material.BLACK_STAINED_GLASS_PANE;
-      case '1' -> Material.BLUE_STAINED_GLASS_PANE;
-      case '2' -> Material.GREEN_STAINED_GLASS_PANE;
-      case '3' -> Material.CYAN_STAINED_GLASS_PANE;
-      case '4' -> Material.RED_STAINED_GLASS_PANE;
-      case '5' -> Material.PURPLE_STAINED_GLASS_PANE;
-      case '6' -> Material.ORANGE_STAINED_GLASS_PANE;
-      case '7' -> Material.LIGHT_GRAY_STAINED_GLASS_PANE;
-      case '8' -> Material.GRAY_STAINED_GLASS_PANE;
-      case '9' -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
-      case 'a' -> Material.LIME_STAINED_GLASS_PANE;
-      case 'b' -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
-      case 'c' -> Material.RED_STAINED_GLASS_PANE;
-      case 'd' -> Material.PINK_STAINED_GLASS_PANE;
-      case 'e' -> Material.YELLOW_STAINED_GLASS_PANE;
-      default -> Material.WHITE_STAINED_GLASS_PANE;
-    };
+    return EntroprixConf.kindGlass(this);
+  }
+
+  /**
+   * 本档占位物品的 {@code item_model} 键
+   * <p>
+   * 没配时继承 {@code display.chestui.placeholder.item-model}；都为空表示不写该组件。
+   */
+  public String itemModel() {
+    return EntroprixConf.kindItemModel(this);
   }
 }

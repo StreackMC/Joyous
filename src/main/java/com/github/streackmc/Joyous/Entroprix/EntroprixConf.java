@@ -1,5 +1,14 @@
 package com.github.streackmc.Joyous.Entroprix;
 
+import java.util.List;
+import java.util.Locale;
+
+import javax.annotation.Nullable;
+
+import org.bukkit.Material;
+
+import com.github.streackmc.Joyous.utils.i18n;
+import com.github.streackmc.Joyous.utils.jlogger;
 import com.github.streackmc.StreackLib.types.SConfig;
 
 /**
@@ -7,6 +16,11 @@ import com.github.streackmc.StreackLib.types.SConfig;
  * <p>
  * 全部来自 {@code models/Entroprix.yml} 的 {@code display} 段。缺失时一律回落默认值，
  * 这样老配置文件不升级也能正常跑（只是表现按默认来）。
+ * <p>
+ * 占位物品（玻璃板）的参数刻意与 JwardChest 的 {@code placeholder} 段保持同款键名：
+ * {@code name} / {@code lore} / {@code item-model} / {@code none-rarity}，档位则各自声明
+ * {@code id}（占位材质）、{@code color}（文字颜色）、{@code item-model}（占位模型）。
+ * 这样两边的资源包约定一致，管理员也不需要为同一件事记两套写法。
  *
  * @author Neonai
  * @since 0.4.1
@@ -68,10 +82,107 @@ public final class EntroprixConf {
     return conf == null ? "&8熵流 · 卡池结果" : conf.getString("display.chestui.title", "&8熵流 · 卡池结果");
   }
 
-  /** 占位玻璃板与分隔条的显示名 */
+  // ──────────────────────────────────────────────
+  // 占位物品（与 JwardChest 的 placeholder 段同款）
+  // ──────────────────────────────────────────────
+
+  /**
+   * 「搜索中」占位的名字模板
+   * <p>
+   * {@code %s} 是剩余秒数。模板里<b>不写颜色码</b>时，插件会按当前阶段自动加颜色：
+   * 平时用 {@link #placeholderColor()}，进入紧急窗口后用该档位的 {@link #kindColor(RewardKind)}。
+   * 模板里自己写了颜色码就以模板为准（插件不再追加）。
+   */
+  public static String placeholderName() {
+    SConfig conf = conf();
+    return conf == null ? "%s s" : conf.getString("display.chestui.placeholder.name", "%s s");
+  }
+
+  /** 「搜索中」占位的 Lore（每行都支持颜色码与 PAPI）；没配置时沿用语言文件里的那句 */
+  public static List<String> placeholderLore() {
+    SConfig conf = conf();
+    if (conf == null) {
+      return List.of(i18n.tr("entroprix.gui.searching"));
+    }
+    return conf.getListOfString("display.chestui.placeholder.lore",
+        List.of(i18n.tr("entroprix.gui.searching")));
+  }
+
+  /** 所有占位物品共用的 {@code item_model} 键；空串表示不写该组件 */
+  public static String placeholderItemModel() {
+    SConfig conf = conf();
+    String raw = conf == null ? "" : conf.getString("display.chestui.placeholder.item-model", "");
+    return raw == null ? "" : raw.trim();
+  }
+
+  /** 写在 {@code custom_model_data.strings[0]} 里、表示「没有品质」的值（分隔条用） */
+  public static String placeholderNoneRarity() {
+    SConfig conf = conf();
+    String raw = conf == null ? "none" : conf.getString("display.chestui.placeholder.none-rarity", "none");
+    return raw == null || raw.isBlank() ? "none" : raw.trim();
+  }
+
+  /** 平时（未进入紧急窗口）的占位材质，缺省白色玻璃板 */
+  public static Material placeholderMaterial() {
+    return material("display.chestui.placeholder.id", Material.WHITE_STAINED_GLASS_PANE);
+  }
+
+  /** 平时的占位文字颜色，缺省白色 */
+  public static String placeholderColor() {
+    SConfig conf = conf();
+    String raw = conf == null ? "&f" : conf.getString("display.chestui.placeholder.color", "&f");
+    return raw == null || raw.isBlank() ? "&f" : raw.trim();
+  }
+
+  /**
+   * 某一时刻「搜索中」占位的显示名
+   *
+   * @param kind     该格所属档位（{@code null} 表示不分档）
+   * @param urgent   是否已进入紧急窗口
+   * @param seconds  已格式化好的剩余秒数文本
+   */
+  public static String searchingName(@Nullable RewardKind kind, boolean urgent, String seconds) {
+    String template = placeholderName();
+    String text = format(template, seconds);
+    boolean colored = hasColorCode(template);
+    if (colored) {
+      return text;
+    }
+    String color = urgent && kind != null ? kindColor(kind) : placeholderColor();
+    return color + text;
+  }
+
+  // ──────────────────────────────────────────────
+  // 分隔条
+  // ──────────────────────────────────────────────
+
+  /** 分隔条材质（第 1/5/6 行铺的那种玻璃板） */
+  public static Material separatorMaterial() {
+    return material("display.chestui.separator.id", Material.GRAY_STAINED_GLASS_PANE);
+  }
+
+  /** 分隔条显示名；兼容早期的 {@code separator-name} 单键写法 */
   public static String separatorName() {
     SConfig conf = conf();
-    return conf == null ? " " : conf.getString("display.chestui.separator-name", " ");
+    if (conf == null) {
+      return " ";
+    }
+    String fallback = conf.getString("display.chestui.separator-name", " ");
+    String raw = conf.getString("display.chestui.separator.name", fallback);
+    return raw == null ? " " : raw;
+  }
+
+  /** 分隔条 Lore */
+  public static List<String> separatorLore() {
+    SConfig conf = conf();
+    return conf == null ? List.of() : conf.getListOfString("display.chestui.separator.lore", List.of());
+  }
+
+  /** 分隔条自己的 {@code item_model}；空串表示不写（不与搜索占位共用） */
+  public static String separatorItemModel() {
+    SConfig conf = conf();
+    String raw = conf == null ? "" : conf.getString("display.chestui.separator.item-model", "");
+    return raw == null ? "" : raw.trim();
   }
 
   // ──────────────────────────────────────────────
@@ -89,7 +200,8 @@ public final class EntroprixConf {
     if (conf == null) {
       return fallback;
     }
-    return conf.getString("display.kinds." + kind.key() + ".color", fallback);
+    String raw = conf.getString("display.kinds." + kind.key() + ".color", fallback);
+    return raw == null || raw.isBlank() ? fallback : raw.trim();
   }
 
   /** 档位名称（编辑器里显示用） */
@@ -118,5 +230,103 @@ public final class EntroprixConf {
       return fallback;
     }
     return Math.max(0.0, conf.getDouble("display.kinds." + kind.key() + ".search-seconds", fallback));
+  }
+
+  /**
+   * 该档位进入紧急窗口后占位用的材质
+   * <p>
+   * 取 {@code display.kinds.<key>.id}；没写时按该档的颜色码推一个玻璃板，
+   * 这样老配置（只有 color）不用改也能保持原来的观感。
+   */
+  public static Material kindGlass(RewardKind kind) {
+    Material configured = materialOrNull("display.kinds." + kind.key() + ".id");
+    return configured != null ? configured : glassOfColor(kindColor(kind));
+  }
+
+  /** 该档位占位的 {@code item_model}；没写时继承全局的 {@link #placeholderItemModel()} */
+  public static String kindItemModel(RewardKind kind) {
+    SConfig conf = conf();
+    if (conf != null) {
+      String raw = conf.getString("display.kinds." + kind.key() + ".item-model", "");
+      if (raw != null && !raw.isBlank()) {
+        return raw.trim();
+      }
+    }
+    return placeholderItemModel();
+  }
+
+  // ──────────────────────────────────────────────
+  // 取值工具
+  // ──────────────────────────────────────────────
+
+  private static Material material(String key, Material def) {
+    Material found = materialOrNull(key);
+    return found == null ? def : found;
+  }
+
+  @Nullable
+  private static Material materialOrNull(String key) {
+    SConfig conf = conf();
+    if (conf == null) {
+      return null;
+    }
+    String raw = conf.getString(key, "");
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    Material found = Material.matchMaterial(raw.trim());
+    if (found == null) {
+      jlogger.warn("Entroprix 配置 %s=[%s] 不是有效材质，已忽略", key, raw.trim());
+    }
+    return found;
+  }
+
+  private static boolean hasColorCode(@Nullable String text) {
+    return text != null && (text.indexOf('&') >= 0 || text.indexOf('\u00a7') >= 0);
+  }
+
+  /** 把模板里的 {@code %s} 换成秒数；模板写坏（多处 %）时不抛异常，原样返回 */
+  private static String format(String template, String seconds) {
+    try {
+      return String.format(Locale.ROOT, template, seconds);
+    } catch (RuntimeException e) {
+      jlogger.warn("Entroprix 占位名字模板 [%s] 无法格式化，已按原文显示：%s", template,
+          e.getLocalizedMessage());
+      return template + " " + seconds;
+    }
+  }
+
+  /**
+   * 由颜色码推一个玻璃板材质
+   * <p>
+   * 只作为「档位没配 {@code id}」时的兜底，让老配置继续用原来的配色。
+   */
+  private static Material glassOfColor(@Nullable String color) {
+    char code = 'f';
+    if (color != null) {
+      for (int i = 0; i + 1 < color.length(); i++) {
+        if (color.charAt(i) == '&' || color.charAt(i) == '\u00a7') {
+          code = Character.toLowerCase(color.charAt(i + 1));
+        }
+      }
+    }
+    return switch (code) {
+      case '0' -> Material.BLACK_STAINED_GLASS_PANE;
+      case '1' -> Material.BLUE_STAINED_GLASS_PANE;
+      case '2' -> Material.GREEN_STAINED_GLASS_PANE;
+      case '3' -> Material.CYAN_STAINED_GLASS_PANE;
+      case '4' -> Material.RED_STAINED_GLASS_PANE;
+      case '5' -> Material.PURPLE_STAINED_GLASS_PANE;
+      case '6' -> Material.ORANGE_STAINED_GLASS_PANE;
+      case '7' -> Material.LIGHT_GRAY_STAINED_GLASS_PANE;
+      case '8' -> Material.GRAY_STAINED_GLASS_PANE;
+      case '9' -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+      case 'a' -> Material.LIME_STAINED_GLASS_PANE;
+      case 'b' -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+      case 'c' -> Material.RED_STAINED_GLASS_PANE;
+      case 'd' -> Material.PINK_STAINED_GLASS_PANE;
+      case 'e' -> Material.YELLOW_STAINED_GLASS_PANE;
+      default -> Material.WHITE_STAINED_GLASS_PANE;
+    };
   }
 }
