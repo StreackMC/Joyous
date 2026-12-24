@@ -155,6 +155,20 @@ public final class WardSearchController {
   }
 
   /**
+   * 把整箱铺成「未搜索」玻璃板（粗筛开始前/期间用）
+   * <p>
+   * 页面首次渲染发生在搜索任务启动之前，而搜索任务的第一个 tick 要等
+   * {@code update-interval-ticks} 才会跑；这中间若按三态画，玩家会先看到
+   * 「哪些槽位有东西」的分布。粗筛本意是整箱先盖住，所以初始画面也必须是整箱占位。
+   */
+  public void renderPrefilterBlanket(Canvas canvas) {
+    canvas.clear();
+    for (int slot = 0; slot < canvas.size(); slot++) {
+      canvas.set(slot, WardGui.unsearchedPane());
+    }
+  }
+
+  /**
    * 按「当前玩家的视角」重画一格
    * <p>
    * 三态只有一个判据：有东西且我揭开过 → 真物品；有东西但我没揭开 → 占位；没东西 → 空。

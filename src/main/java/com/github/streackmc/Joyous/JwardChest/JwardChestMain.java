@@ -327,6 +327,22 @@ public class JwardChestMain extends JoyousModel {
       return raw == null || raw.isBlank() ? "none" : raw.trim();
     }
 
+    /**
+     * 「搜索中」占位在进入紧急窗口前是否隐藏品质
+     * <p>
+     * 打开界面就把真实珍惜度写进 {@code custom_model_data.strings[0]}，客户端在玻璃板变色前
+     * 就能读出这一格的品质，紧急着色窗口（urgent window）也就失去意义。
+     * 开启后，未进入紧急窗口的搜索中占位写成 {@code (none-rarity, searching)}，
+     * 进入紧急窗口（材质与文字一起变色）的那一刻才换成 {@code (<珍惜度>, searching)}。
+     * <p>
+     * 关掉则恢复旧行为：从第一帧起就是 {@code (<珍惜度>, searching)}。
+     *
+     * @return true = 隐藏到紧急窗口（默认）；false = 始终下发真实品质
+     */
+    public static boolean hideRarityUntilUrgent() {
+      return Joyous.conf.getBoolean(key("placeholder.hide-rarity-until-urgent"), true);
+    }
+
     // ── 粗筛 ──
 
     public static int prefilterRows() {

@@ -76,8 +76,10 @@ public final class WardGui {
    * @param rarity   该槽结果的珍惜度（写进 {@code custom_model_data.strings[0]}）
    * @param material 玻璃板材质
    * @param text     带颜色码的显示文本
+   * @param rarityHidden 是否还要把品质位藏成 {@code none-rarity}（未进入紧急窗口且开启了
+   *                     {@link JwardChestMain.CONF#hideRarityUntilUrgent()}）
    */
-  public record Frame(WardRarity rarity, Material material, String text) {
+  public record Frame(WardRarity rarity, Material material, String text, boolean rarityHidden) {
   }
 
   /**
@@ -115,12 +117,17 @@ public final class WardGui {
    * 按帧构造「搜索中」占位物品
    * <p>
    * 状态固定为 {@link #STATE_SEARCHING}（资源包模型与「未搜索」共用一套键的约定不变），
-   * 颜色差异只体现在材质与名字上。
+   * 颜色差异只体现在材质与名字上。未进入紧急窗口且开启了
+   * {@link JwardChestMain.CONF#hideRarityUntilUrgent()} 时，品质位写成
+   * {@code none-rarity}（即 {@code (none, searching)}）：客户端在变色前拿不到品质。
    *
    * @param frame 由 {@link #prefilterFrame} / {@link #slotFrame} 算出的一帧
    */
   public static ItemStack searchingPane(Frame frame) {
-    return pane(frame.material(), STATE_SEARCHING, frame.rarity().id(), frame.text(), null);
+    String rarityArg = frame.rarityHidden()
+        ? JwardChestMain.CONF.placeholderNoneRarity()
+        : frame.rarity().id();
+    return pane(frame.material(), STATE_SEARCHING, rarityArg, frame.text(), null);
   }
 
   /**
@@ -136,7 +143,9 @@ public final class WardGui {
         ? color + seconds(remainMillis, urgent) + " s"
         : color + i18n.tr("jwardchest.container.searching");
     Material material = urgent ? rarity.glass() : Material.WHITE_STAINED_GLASS_PANE;
-    return new Frame(rarity, material, text);
+    // 还没进紧急窗口时把品质也藏起来：材质/文字颜色看不出品质，组件里也不该提前给
+    boolean rarityHidden = !urgent && JwardChestMain.CONF.hideRarityUntilUrgent();
+    return new Frame(rarity, material, text, rarityHidden);
   }
 
   /** 剩余秒数的显示文本：紧急阶段用 0.1s 精度，其余整秒（量化以减少刷新） */
@@ -206,7 +215,8 @@ public final class WardGui {
    * 资源包侧只有<b>一个</b>模型定义（{@code placeholder.item-model}），它用
    * {@code minecraft:select} 读 {@code custom_model_data.strings} 来决定画哪张贴图：
    * <pre>
-   *   strings[0] = 品质（珍惜度 id；未搜索阶段为 placeholder.none-rarity）
+   *   strings[0] = 品质（珍惜度 id；未搜索阶段为 placeholder.none-rarity，
+   *                「搜索中」且还没进紧急窗口时也可能是 placeholder.none-rarity）
    *   strings[1] = 状态（unsearched / searching）
    * </pre>
    * 于是「N 档珍惜度 × 2 种状态」的贴图矩阵完全由资源包声明，插件不再按状态挑模型键，

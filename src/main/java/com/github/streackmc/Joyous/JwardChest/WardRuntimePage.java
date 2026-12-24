@@ -106,6 +106,12 @@ final class WardRuntimePage extends AbstractGuiPage {
     if (viewer == null) {
       return;
     }
+    // 粗筛还没走完（含「页面已开、搜索任务第一个 tick 还没跑」的那几刻）：
+    // 先铺整箱占位，不能按三态画，否则会提前泄露「哪些槽位有东西」的分布
+    if (animate && profile.prefilterEnabled() && !session.prefilted(viewer.getUniqueId())) {
+      search.renderPrefilterBlanket(canvas);
+      return;
+    }
     // 不走动画的场合（编辑界面的预览）把内容全部摆出来，否则按各自进度画三态
     search.renderInto(session, viewer, canvas, !animate);
   }

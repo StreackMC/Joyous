@@ -46,7 +46,8 @@
    - WardProfile 只走两段路径+扁平 map（profiles.<uuid>+putSection），保持不动
    - 共享箱 contents[] 权威+revealed{玩家→槽}+viewers；三态=有东西且我揭开过→真物品/没揭开→占位/没东西→空；揭开与领取分离（倒计时只 markSearched，点有东西格子才领取）；搜索序=每玩家环形游标
    - transact()=加锁→校验改→解锁→落库→派发，落库失败必须回滚内存；刷新只由 /jc reset* 或会话过期；关服先 setEvictionListener(null) 再 clear
-   - 品质跟物品走 PDC joyous:jc_rarity，读不到用 fallback-rarity；item_model+custom_model_data.strings=[品质,状态]，item-model 默认留空
+   - 品质跟物品走 PDC joyous:jc_rarity，读不到用 fallback-rarity；item_model+custom_model_data.strings=[品质,状态]，item-model 默认留空；占位组合可为 (none,unsearched)/(none,searching)/(品质,searching)，`placeholder.hide-rarity-until-urgent`（默认 true）控制未进紧急窗口前是否写 none（Frame.rarityHidden 参与 record equals，变色时必然触发 repaint）
+   - ⚠️ 粗筛开始前初始 render 必须先铺整箱 unsearchedPane（WardRuntimePage.render → renderPrefilterBlanket）：搜索任务首个 tick 延后 update-interval-ticks，按三态画会先泄露「哪些格有东西」的分布
    - ⚠️ WardDistribution.pick() 必须 floor(shaped*(span+1))，round 使两端概率减半；改完待选物品 module.invalidate(id)
    - 粗筛（prefilter）期间**拒绝放入**：checkPlaceAllowed 读搜索任务的 prefilterDone（`taskKey = sessionKey#uuid`），否则物品被占位玻璃盖住、还顺手记成「已揭开」
 10. JSell 见专节

@@ -417,11 +417,25 @@ JwardChest:
     item-model: ""
     ## 写在 custom_model_data.strings[0] 里、表示「未搜索出品质」的值
     none-rarity: "none"
+    ## 进入紧急窗口前是否隐藏「搜索中」占位的品质
+    # 打开界面就把真实珍惜度写进 strings[0]，客户端在玻璃板变色前就能读出这一格的品质，
+    # 紧急着色窗口（urgent window）会失去意义。
+    # * true  = 未进入紧急窗口时写 (none-rarity, searching)，进入紧急窗口
+    #           （材质与文字一起变色）的那一刻才换成 (<某档品质>, searching)
+    # * false = 旧行为：从第一帧起就写 (<某档品质>, searching)
+    # 注意：开启后资源包需要能画出 (none-rarity, searching) 这一组合；
+    #       只按 index 0 分 case 的旧资源包会把它画成「未搜索」贴图（仍不泄露品质）。
+    hide-rarity-until-urgent: true
     ## 插件写进 custom_model_data.strings 的内容（顺序固定，资源包用 select 的 index 取值）
-    #   strings[0] = 品质：珍惜度 id（见上面 JwardChest.rarities）；未搜索时为上面的 none-rarity
+    #   strings[0] = 品质：珍惜度 id（见上面 JwardChest.rarities）；未搜索时为上面的 none-rarity，
+    #                「搜索中」且未进入紧急窗口时也可能是 none-rarity（见 hide-rarity-until-urgent）
     #   strings[1] = 状态：unsearched（未搜索）/ searching（搜索中）
-    # 实际只会出现这两种组合：(none, unsearched) 与 (<某档品质>, searching)。
-    # 所以最省事的写法是只按 index 0 分 case；想按「状态 → 品质」两层排布，再把 select 套一层。
+    # 可能出现三种组合：
+    #   (none, unsearched)   —— 还没揭开
+    #   (none, searching)    —— 搜索中但还没进紧急窗口（仅 hide-rarity-until-urgent: true）
+    #   (<某档品质>, searching) —— 已进入紧急窗口（变色那一刻起才下发真实品质）
+    # 只按 index 0 分 case 时把 none 接到「未搜索/搜索中（未变色）」的贴图即可；
+    # 想给 (none, searching) 单独一张贴图，就要再套一层按 index 1（状态）的 select。
     #
     # 资源包示例（assets/joyous/items/jc_placeholder.json）：
     # {
