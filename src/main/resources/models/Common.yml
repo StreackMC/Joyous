@@ -55,3 +55,12 @@ using-prevent:
 ## 背包合成管理
 # 显式缺失 joyous.common.invcraft 才生效，玩家将无法使用背包合成
 invcraft-limiter: true
+
+# ===========================
+# 一些修复
+# ===========================
+
+## macOS Dock 图标修复
+# 开启后如果系统是 macOS 将隐藏服务端在 dock 栏的图标
+# 建议配合 nogui 使用
+no-dock-icon-on-macos: false

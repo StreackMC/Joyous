@@ -76,6 +76,17 @@ public class CommonMain extends JoyousModel {
     // 注册服务
     Joyous.PlaceholderService.registerParser(PlaceholderService);
     CommandService.register();
+
+    // 执行 macOS 修复
+    if (Joyous.conf.getBoolean("no-dock-icon-on-macos", false)
+        && (System.getProperty("os.name").toLowerCase().contains("mac"))
+        || System.getProperty("os.name").toLowerCase().contains("darwin")) {
+      try {
+        System.setProperty("apple.awt.UIElement", "true");
+      } catch (Exception e) {
+        jlogger.warn("无法隐藏 macOS Dock 图标：", e);
+      }
+    }
   }
 
   @Override
