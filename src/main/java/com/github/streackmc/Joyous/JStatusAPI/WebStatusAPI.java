@@ -4,6 +4,7 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 
 import org.bukkit.Bukkit;
+import org.bukkit.metadata.MetadataValue;
 import org.json.simple.JSONObject;
 import org.nanohttpd.protocols.http.IHTTPSession;
 import org.nanohttpd.protocols.http.NanoHTTPD;
@@ -92,7 +93,17 @@ public class WebStatusAPI extends JStatusApiSubhandler {
 
     // 玩家信息
     JSONObject players = new JSONObject();
-    java.util.Collection<? extends org.bukkit.entity.Player> onlinePlayers = server.getOnlinePlayers();
+    java.util.Collection<? extends org.bukkit.entity.Player> onlinePlayers = server.getOnlinePlayers().stream()
+        .filter((player) -> {
+          // 过滤隐身玩家
+          for (MetadataValue meta : player.getMetadata("vanished")) {
+            if (meta.asBoolean())
+              return true;
+          }
+          return false;
+        })
+        .collect(java.util.stream.Collectors.toList());
+    // 现在的数据就只有非隐身玩家
     players.put("online", onlinePlayers.size());
     players.put("max", server.getMaxPlayers());
 
