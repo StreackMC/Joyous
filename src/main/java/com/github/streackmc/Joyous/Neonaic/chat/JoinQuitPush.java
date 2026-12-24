@@ -19,8 +19,8 @@ import com.github.streackmc.Joyous.Neonaic.NeonaicSubsystem;
  * （固定 {@code sender.uuid / sender.name}，不是加入或退出的玩家）交给 Neonaic，
  * 再由 Neonaic 侧决定是否转发到其他聊天平台。
  * <p>
- * 隐身玩家（{@code vanished} metadata 为 true）既不触发推送，也不计入 {@code %online%}，
- * 与 {@code WebStatusAPI} 的隐身过滤口径一致。
+ * 隐身过滤由 {@code join-quit-push.filter-vanished} 独立开关控制（缺省开）：
+ * 开启时 {@code vanished} 玩家既不触发推送，也不计入 {@code %online%}。
  *
  * @since 0.4.3
  */
@@ -54,7 +54,8 @@ public final class JoinQuitPush {
     if (!cfg.joinQuitEventEnabled(kind)) {
       return;
     }
-    if (isVanished(player)) {
+    boolean filterVanished = cfg.joinQuitFilterVanished();
+    if (filterVanished && isVanished(player)) {
       return;
     }
     List<String> templates = cfg.joinQuitMessages(kind);
@@ -66,7 +67,7 @@ public final class JoinQuitPush {
       return;
     }
 
-    int online = onlineVisible(excludeSelf);
+    int online = onlineCount(excludeSelf, filterVanished);
     int max = Bukkit.getMaxPlayers();
     for (String template : templates) {
       String text = template
@@ -98,14 +99,20 @@ public final class JoinQuitPush {
     return false;
   }
 
-  /** 当前在线且可见（非隐身）的玩家数；{@code exclude} 不为空时不计该玩家 */
-  public static int onlineVisible(@Nullable Player exclude) {
+  /**
+   * 当前在线玩家数。
+   *
+   * @param exclude        不为空时不计该玩家（退出事件里排除退出者本人）
+   * @param filterVanished 是否跳过隐身玩家（与本次推送的过滤开关保持一致）
+   * @return 在线人数
+   */
+  public static int onlineCount(@Nullable Player exclude, boolean filterVanished) {
     int count = 0;
     for (Player online : Bukkit.getOnlinePlayers()) {
       if (online == exclude) {
         continue;
       }
-      if (isVanished(online)) {
+      if (filterVanished && isVanished(online)) {
         continue;
       }
       count++;

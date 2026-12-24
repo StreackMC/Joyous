@@ -110,6 +110,16 @@ public class NeonaicConfig {
   }
 
   /**
+   * 加入/退出推送是否过滤隐身玩家。
+   * <p>
+   * 开启时隐身玩家（{@code vanished}）不推送、也不计入 {@code %online%}；
+   * 关闭后按普通玩家处理。缺省 true。
+   */
+  public boolean joinQuitFilterVanished() {
+    return conf.getBoolean("join-quit-push.filter-vanished", true);
+  }
+
+  /**
    * 读取某一类事件的模板列表。
    * <p>
    * {@code messages} 可写成列表，也可写成单个字符串；空行会被忽略。

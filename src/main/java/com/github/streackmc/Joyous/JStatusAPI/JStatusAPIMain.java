@@ -58,6 +58,30 @@ public class JStatusAPIMain extends JoyousModel {
     public static final long cache() {
       return Joyous.conf.getLong("JStatusAPI.cache", 60L)/* 配置文件为秒，自动转为毫秒 */ * 1000;
     }
+
+    /**
+     * 默认是否过滤隐身（vanished）玩家。
+     * <p>
+     * 只作为缺省值：HTTP 请求在允许覆盖时可经查询参数改判，Neonaic 的
+     * {@code status.query} 复用同一个构造方法时直接取本值。
+     *
+     * @return true 表示默认过滤隐身玩家
+     */
+    public static final boolean filterVanished() {
+      return Joyous.conf.getBoolean("JStatusAPI.filter-vanished", true);
+    }
+
+    /**
+     * 是否允许 HTTP 请求参数覆盖默认的隐身过滤设置。
+     * <p>
+     * 开启后可用 {@code ?filter-vanished=true|false} 覆盖；关闭时请求参数无效。
+     * 缺省 false：避免外部调用方绕过默认过滤看到隐身玩家。
+     *
+     * @return true 表示允许覆盖
+     */
+    public static final boolean allowFilterOverride() {
+      return Joyous.conf.getBoolean("JStatusAPI.allow-filter-override", false);
+    }
   }
 
   JStatusApiSubhandler[] subhandlers = {

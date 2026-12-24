@@ -70,6 +70,13 @@ JStatusAPI:
   ## 缓存时长
   # 对于 StatusAPI ，连续两次刷新数据需要间隔的时间。单位：秒
   cache: 60
+  ## 默认是否过滤隐身（vanished）玩家
+  # 为 true 时 StatusAPI 的在线人数与玩家列表不含隐身玩家
+  filter-vanished: true
+  ## 是否允许通过请求参数覆盖默认的隐身过滤
+  # 开启后 StatusAPI 支持 ?filter-vanished=true|false 覆盖上面的默认值
+  # 建议保持 false：避免外部请求绕过默认过滤看到隐身玩家
+  allow-filter-override: false
   ## 名单模式
   # 启用即白名单，只允许查询匹配的；否则为黑名单，允许查询全部不匹配的（不推荐）
   white-mode: true

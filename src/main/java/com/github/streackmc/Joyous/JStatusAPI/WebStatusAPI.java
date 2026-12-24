@@ -2,6 +2,8 @@ package com.github.streackmc.Joyous.JStatusAPI;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
+import java.util.List;
+import java.util.Locale;
 
 import org.bukkit.Bukkit;
 import org.bukkit.metadata.MetadataValue;
@@ -19,8 +21,11 @@ import com.github.streackmc.StreackLib.utils.MCColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 public class WebStatusAPI extends JStatusApiSubhandler {
-  /** 该端点无参数，使用固定缓存键 */
+  /** 该端点默认可区分内容与构建参数的缓存键前缀（实际键会追加过滤开关） */
   private static final String CACHE_KEY = "status";
+
+  /** 允许覆盖默认过滤设置的查询参数名 */
+  private static final String FILTER_PARAM = "filter-vanished";
 
   @Override
   String getPath() {
@@ -35,6 +40,7 @@ public class WebStatusAPI extends JStatusApiSubhandler {
   @SuppressWarnings("unchecked")
   @Override
   Response handleRequest(IHTTPSession session) throws Exception {
+    String cacheKey = CACHE_KEY;
     try {
       // 仅处理 GET
       if (!Method.GET.equals(session.getMethod())) {
@@ -42,8 +48,13 @@ public class WebStatusAPI extends JStatusApiSubhandler {
             NanoHTTPD.MIME_PLAINTEXT, "Method GET Allowed Only.");
       }
 
+      // 先解析最终是否过滤隐身玩家（默认值来自配置，开启允许覆盖时再读请求参数）
+      boolean filterVanished = resolveFilterVanished(session);
+      // 两种过滤结果的数据不同，缓存键必须区分
+      cacheKey = CACHE_KEY + ":" + filterVanished;
+
       // 构建状态数据（缓存由基类统一声明维护）
-      JSONObject statusData = this.cached(CACHE_KEY, WebStatusAPI::buildServerStatusData);
+      JSONObject statusData = this.cached(cacheKey, () -> buildServerStatusData(filterVanished));
       // 返回JSON响应
       Response rsp = Response.newFixedLengthResponse(
           Status.OK,
@@ -58,7 +69,7 @@ public class WebStatusAPI extends JStatusApiSubhandler {
       statusData.put("online", false);
       statusData.put("response", "500 Internal Server Error");
       statusData.put("retrieved_at", System.currentTimeMillis());
-      statusData.put("expires_at", this.cachedAt(CACHE_KEY));
+      statusData.put("expires_at", this.cachedAt(cacheKey));
       Response rsp = Response.newFixedLengthResponse(
           Status.INTERNAL_ERROR,
           "application/json",
@@ -69,16 +80,50 @@ public class WebStatusAPI extends JStatusApiSubhandler {
   }
 
   /**
+   * 解析本次请求最终是否过滤隐身玩家。
+   * <p>
+   * 默认取配置 {@code JStatusAPI.filter-vanished}；仅当
+   * {@code JStatusAPI.allow-filter-override} 为 true 时，才读取查询参数
+   * {@value #FILTER_PARAM}（true/false、1/0、yes/no、on/off，忽略大小写）。
+   * 参数缺省或无法识别时回退到默认值。
+   *
+   * @param session 当前 HTTP 会话
+   * @return 最终是否过滤隐身玩家
+   */
+  private static boolean resolveFilterVanished(IHTTPSession session) {
+    boolean fallback = JStatusAPIMain.CONF.filterVanished();
+    if (!JStatusAPIMain.CONF.allowFilterOverride()) {
+      return fallback;
+    }
+    List<String> values = session.getParameters().get(FILTER_PARAM);
+    if (values == null || values.isEmpty()) {
+      return fallback;
+    }
+    String raw = values.getLast();
+    if (raw == null || raw.isBlank()) {
+      return fallback;
+    }
+    return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+      case "true", "1", "yes", "on" -> true;
+      case "false", "0", "no", "off" -> false;
+      default -> fallback;
+    };
+  }
+
+  /**
    * 构建服务器完整状态数据
    * 包含：online, response, version, players, motd, tps, memory, worlds
    * <p>
    * 注意：retrieved_at / expires_at 由基类的缓存设施统一填写，此处不写入。
-   * 
+   *
+   * @param filterVanished 最终是否过滤隐身玩家（由调用方决定：HTTP 请求先经
+   *                       {@link #resolveFilterVanished(IHTTPSession)} 解析，
+   *                       Neonaic 的 {@code status.query} 直接传配置默认值）
    * @return 符合result.json结构的JSONObject（精简版）
    * @since 0.0.2
    */
   @SuppressWarnings("unchecked")
-  public static JSONObject buildServerStatusData() {
+  public static JSONObject buildServerStatusData(boolean filterVanished) {
     // 准备生成
     JSONObject rspData = new JSONObject();
     org.bukkit.Server server = Bukkit.getServer();
@@ -94,14 +139,7 @@ public class WebStatusAPI extends JStatusApiSubhandler {
     // 玩家信息
     JSONObject players = new JSONObject();
     java.util.Collection<? extends org.bukkit.entity.Player> onlinePlayers = server.getOnlinePlayers().stream()
-        .filter((player) -> {
-          // 过滤隐身玩家
-          for (MetadataValue meta : player.getMetadata("vanished")) {
-            if (meta.asBoolean())
-              return false;
-          }
-          return true;
-        })
+        .filter((player) -> !filterVanished || !isVanished(player))
         .collect(java.util.stream.Collectors.toList());
     // 现在的数据就只有非隐身玩家
     players.put("online", onlinePlayers.size());
@@ -171,6 +209,21 @@ public class WebStatusAPI extends JStatusApiSubhandler {
    * @author kdxiaoyi 审计
    * @since 0.0.2
    */
+  /**
+   * 该玩家是否隐身（{@code vanished} metadata 任一条为 true 即视为隐身）。
+   *
+   * @param player 目标玩家
+   * @return true 表示隐身
+   */
+  public static boolean isVanished(org.bukkit.entity.Player player) {
+    for (MetadataValue meta : player.getMetadata("vanished")) {
+      if (meta.asBoolean()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @SuppressWarnings("unchecked")
   public static JSONObject getTPSDataAsJSON() {
     JSONObject tps = new JSONObject();

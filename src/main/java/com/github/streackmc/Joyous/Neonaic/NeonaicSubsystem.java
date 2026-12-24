@@ -10,6 +10,7 @@ import org.bukkit.Bukkit;
 import org.json.simple.JSONObject;
 
 import com.github.streackmc.Joyous.Joyous;
+import com.github.streackmc.Joyous.JStatusAPI.JStatusAPIMain;
 import com.github.streackmc.Joyous.JStatusAPI.WebStatusAPI;
 import com.github.streackmc.Joyous.Neonaic.bridge.BridgeException;
 import com.github.streackmc.Joyous.Neonaic.bridge.BridgeProtocol;
@@ -251,7 +252,8 @@ public class NeonaicSubsystem extends JoyousModel {
     }
     lines.add("&7· Bot 名：&f" + resolvedName() + " &7副名：&f" + resolvedSubname());
     if (config.joinQuitPushEnabled()) {
-      lines.add("&7· 加入/退出推送：&a开 &7(发送者：&f" + config.joinQuitSenderName() + "&7)");
+      lines.add("&7· 加入/退出推送：&a开 &7(发送者：&f" + config.joinQuitSenderName()
+          + "&7，隐身过滤：&f" + (config.joinQuitFilterVanished() ? "开" : "关") + "&7)");
     }
     if (config.askEnabled()) {
       String mention = askMention();
@@ -264,7 +266,8 @@ public class NeonaicSubsystem extends JoyousModel {
   // ---- 本端对外方法实现 ----
 
   private Map<String, Object> onStatusQuery(Map<String, Object> payload) {
-    JSONObject data = WebStatusAPI.buildServerStatusData();
+    // 桥接调用没有 HTTP 请求参数，直接采用配置的默认过滤口径
+    JSONObject data = WebStatusAPI.buildServerStatusData(JStatusAPIMain.CONF.filterVanished());
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("ok", true);
     result.put("data", data);

@@ -51,9 +51,12 @@ ask:
 
 ## 玩家加入 / 退出消息推送
 # 走 chat.publish 发给 Neonaic，由 Neonaic 侧转发到其他聊天平台（如 chatsync 规则）
-# 隐身（vanished）玩家不推送，也不计入 %online%
 join-quit-push:
   enabled: true
+  ## 是否过滤隐身（vanished）玩家
+  # true：隐身玩家不推送，也不计入 %online%
+  # false：按普通玩家处理（照常推送并计入 %online%）
+  filter-vanished: true
   ## 发送者身份：以服务器自身身份发出，而不是加入/退出的玩家
   sender:
     # 固定 UUID，用于 Neonaic 侧名录与规则识别
