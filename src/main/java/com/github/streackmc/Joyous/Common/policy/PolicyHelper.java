@@ -24,7 +24,8 @@ import com.github.streackmc.StreackLib.types.SConfig;
  * <p>
  * 配置在 {@code models/Common.yml} 的 {@code policyhelper} 段。玩家上线时若尚未同意，
  * 弹出一个箱子界面：第一行是标题按钮，中间是可点击阅读的协议链接，最后一行是同意 / 不同意。
- * 点击链接会在聊天栏发一条可点击的链接（浏览器打开）；点「同意」记录阅读状态并继续游戏，
+ * 点击链接会先关闭界面，再在聊天栏发一条可点击的链接（浏览器打开）并稍后自动重新弹窗；
+ * 点「同意」记录阅读状态并继续游戏，
  * 点「不同意」或直接关闭界面则会被请出服务器。
  * <p>
  * 阅读状态由 {@link PolicyStore} 保存在 {@code models/Common/policyhelper.yml}，
@@ -105,6 +106,31 @@ public final class PolicyHelper {
     PolicyUi.Button cancel = button(conf, "policyhelper.ui.cancel", Material.RED_WOOL,
         i18n.tr("common.policyhelper.default_cancel"), false);
     return new PolicyUi(title, titleButton, confirm, cancel);
+  }
+
+  /**
+   * 点击协议条目后、自动重新弹出协议界面的等待刻数
+   * <p>
+   * 配置 {@code policyhelper.ui.link-reopen-ticks}，默认 100 刻（5 秒）；钳在 20~600 刻之间，
+   * 既给玩家留出点击聊天栏链接的时间，也不至于把聊天栏晾太久。
+   */
+  public static long linkReopenTicks() {
+    SConfig conf = conf();
+    if (conf == null) {
+      return 100L;
+    }
+    Object raw = conf.getSection("policyhelper.ui").get("link-reopen-ticks");
+    long value = 100L;
+    if (raw instanceof Number number) {
+      value = number.longValue();
+    } else if (raw != null) {
+      try {
+        value = Long.parseLong(String.valueOf(raw).trim());
+      } catch (NumberFormatException ignored) {
+        // 无效值按默认
+      }
+    }
+    return Math.max(20L, Math.min(600L, value));
   }
 
   /** 功能启用且至少有一条有效协议时才算可用 */

@@ -37,7 +37,8 @@ import net.kyori.adventure.text.format.TextDecoration;
  *   中间若干行        协议条目，按 9 列一行居中摆放
  *   最后一行          同意 / 不同意
  * </pre>
- * 点协议条目会在聊天栏发一条可点击的链接（浏览器打开），界面不会关闭；
+ * 点协议条目会先关闭界面，再在聊天栏发一条可点击的链接（浏览器打开），
+ * 并在稍后自动重新弹出协议界面——聊天栏在箱子界面打开时会被挡住，所以必须先让界面退场；
  * 点「同意」记录阅读状态并继续游戏；点「不同意」或直接关闭界面则踢出服务器
  * （「需要同意才能继续」，不能靠 ESC 绕过）。
  *
@@ -61,6 +62,8 @@ public final class PolicyPage extends AbstractGuiPage {
 
   /** 是否已作出选择（同意或拒绝）；作出后关闭流程不再重复处理 */
   private boolean resolved;
+  /** 是否为了给聊天栏让位而主动关闭（此时关闭不算「拒绝」，稍后会重新弹窗） */
+  private boolean viewingLink;
 
   PolicyPage(List<PolicyEntry> entries, PolicyUi ui) {
     this.entries = List.copyOf(entries);
@@ -185,7 +188,10 @@ public final class PolicyPage extends AbstractGuiPage {
     }
     PolicyEntry entry = linkSlots.get(click.slot());
     if (entry != null && player != null) {
+      // 箱子界面会挡住聊天栏：先关界面让聊天可见，再发链接，稍后自动重弹
+      viewingLink = true;
       sendLink(player, entry);
+      ctx.close();
     }
     return Verdict.HANDLED;
   }
@@ -213,7 +219,12 @@ public final class PolicyPage extends AbstractGuiPage {
     }
   }
 
-  /** 在聊天栏发一条可点击的链接；界面保持打开，方便读完回来点同意 */
+  /**
+   * 在聊天栏发一条可点击的链接
+   * <p>
+   * 调用前界面已经关闭或即将关闭——箱子界面打开时聊天栏会被挡住，
+   * 若界面不动，玩家根本看不到这条链接。
+   */
   private static void sendLink(Player player, PolicyEntry entry) {
     Component label = Text.component(player, entry.title())
         .decorate(TextDecoration.UNDERLINED)
@@ -221,6 +232,9 @@ public final class PolicyPage extends AbstractGuiPage {
         .hoverEvent(HoverEvent.showText(
             Text.legacy(i18n.tr("common.policyhelper.link_hover", entry.url()))));
     player.sendMessage(Text.legacy(i18n.tr("common.policyhelper.link_prefix")).append(label));
+    double seconds = PolicyHelper.linkReopenTicks() / 20.0;
+    player.sendMessage(Text.legacy(i18n.tr("common.policyhelper.link_return",
+        String.format(java.util.Locale.ROOT, seconds == Math.rint(seconds) ? "%.0f" : "%.1f", seconds))));
   }
 
   // ──────────────────────────────────────────────
@@ -239,6 +253,12 @@ public final class PolicyPage extends AbstractGuiPage {
     }
     switch (why) {
       case CLOSED -> {
+        if (viewingLink) {
+          // 为了看聊天栏里的链接而主动关掉界面：不是拒绝，稍后把协议界面弹回来
+          Bukkit.getScheduler().runTaskLater(Joyous.plugin,
+              () -> PolicyHelper.prompt(player), PolicyHelper.linkReopenTicks());
+          return;
+        }
         // 直接按 ESC 关掉界面与点击「不同意」同义：没有同意就不能继续游戏
         resolved = true;
         player.kick(Text.legacy(i18n.tr("common.policyhelper.refused")));
