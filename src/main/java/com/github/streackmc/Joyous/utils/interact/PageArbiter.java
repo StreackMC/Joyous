@@ -259,7 +259,17 @@ public final class PageArbiter implements Listener {
 
   private PlayerPages stateOf(Player player) {
     return states.computeIfAbsent(player.getUniqueId(),
-        id -> new PlayerPages(player, this::schedule, Bukkit::isPrimaryThread, events));
+        id -> new PlayerPages(player, new PlayerPages.Ticker() {
+          @Override
+          public void schedule(Runnable task) {
+            PageArbiter.this.schedule(task);
+          }
+
+          @Override
+          public void scheduleLater(Runnable task, long ticks) {
+            PageArbiter.this.scheduleLater(task, ticks);
+          }
+        }, Bukkit::isPrimaryThread, events));
   }
 
   private void schedule(Runnable task) {
@@ -270,6 +280,15 @@ public final class PageArbiter implements Listener {
       return;
     }
     Bukkit.getScheduler().runTask(host, task);
+  }
+
+  private void scheduleLater(Runnable task, long ticks) {
+    Plugin host = plugin;
+    if (host == null || !host.isEnabled()) {
+      // 插件停用后页面都会被清空；这里不能就地执行，否则重试会同步递归
+      return;
+    }
+    Bukkit.getScheduler().runTaskLater(host, task, ticks);
   }
 
   private void sweep() {

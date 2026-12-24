@@ -1,9 +1,7 @@
 package com.github.streackmc.Joyous.Common.policy;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import com.github.streackmc.Joyous.Joyous;
@@ -22,10 +20,11 @@ import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSele
 /**
  * {@code /updatepolicy} 命令
  * <pre>
- * /updatepolicy            重置所有玩家的阅读状态（含离线玩家），在线玩家立即重新弹窗
- * /updatepolicy &lt;player&gt;   只重置指定玩家（仅在线玩家；重置后立即重新弹窗）
+ * /updatepolicy            重置所有玩家的阅读状态（含离线玩家）
+ * /updatepolicy &lt;player&gt;   只重置指定玩家的阅读状态（仅在线玩家）
  * </pre>
- * 适合「协议内容更新了，让所有玩家重新看一遍」。
+ * 适合「协议内容更新了，让所有玩家重新看一遍」。重置只改存储、不主动弹窗；
+ * 协议检查只在玩家上线时进行，在线玩家下次上线才会重新弹窗。
  *
  * @author Neonai
  * @author kdxiaoyi
@@ -55,10 +54,6 @@ public final class PolicyCommand {
       return 0;
     }
     PolicyHelper.resetAll();
-    List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
-    for (Player player : online) {
-      PolicyHelper.prompt(player);
-    }
     source.getSender().sendMessage(
         Text.legacy(i18n.tr("common.policyhelper.reset_all")));
     return 1;
@@ -78,7 +73,6 @@ public final class PolicyCommand {
       return 0;
     }
     PolicyHelper.reset(target.getUniqueId());
-    PolicyHelper.prompt(target);
     ctx.getSource().getSender().sendMessage(
         Text.legacy(i18n.tr("common.policyhelper.reset_player", target.getName())));
     return 1;

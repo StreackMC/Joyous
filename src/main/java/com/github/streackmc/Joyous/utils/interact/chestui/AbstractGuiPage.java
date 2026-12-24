@@ -4,7 +4,7 @@ import javax.annotation.Nullable;
 
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 
 import com.github.streackmc.Joyous.utils.interact.DetachReasonEnum;
 import com.github.streackmc.Joyous.utils.interact.IPageContext;
@@ -41,6 +41,12 @@ public abstract class AbstractGuiPage implements IGuiInteract {
 
   @Override
   public void onResume(IPageContext ctx) {
+    openView(ctx);
+  }
+
+  /** 只把界面重新打开，不触发子类 {@link #onResume} 里的状态初始化 */
+  @Override
+  public void onRedisplay(IPageContext ctx) {
     openView(ctx);
   }
 
@@ -92,7 +98,12 @@ public abstract class AbstractGuiPage implements IGuiInteract {
     holder = fresh;
     inventory = view;
     render(ctx, new Canvas(view));
-    player.openInventory(view);
+    InventoryView opened = player.openInventory(view);
+    if (opened == null || player.getOpenInventory().getTopInventory() != view) {
+      // 打开被外部取消（例如登录插件拦截未登录玩家的 InventoryOpenEvent）：
+      // 玩家屏幕上没有界面，但仲裁器仍认为本页在显示，必须让它稍后重试
+      ctx.openBlocked();
+    }
   }
 
   /**

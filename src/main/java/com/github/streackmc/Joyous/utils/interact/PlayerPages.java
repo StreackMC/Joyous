@@ -44,9 +44,14 @@ final class PlayerPages {
   /** 单次 drain 的最大转移次数，防止两个页面互相打开造成活锁 */
   private static final int MAX_STEPS = 32;
 
+  /** 界面被外部取消后，隔多久重试打开（刻） */
+  private static final long OPEN_RETRY_TICKS = 10L;
+
   /** 把「下一 tick 执行」这件事抽出来，纯 JVM 自检里换成立即收集 */
   interface Ticker {
     void schedule(Runnable task);
+
+    void scheduleLater(Runnable task, long ticks);
   }
 
   /**
@@ -89,6 +94,10 @@ final class PlayerPages {
   private long sequence;
   private boolean draining;
   private boolean scheduled;
+
+  /** 等待重试打开界面的可见页；null 表示当前没有挂起的重试 */
+  @Nullable
+  private PageEntry retryTarget;
 
   PlayerPages(@Nullable Player player, Ticker ticker, BooleanSupplier primaryThread, Events events) {
     this.player = player;
@@ -187,6 +196,25 @@ final class PlayerPages {
     return purpose == null || entry.purpose().equals(purpose);
   }
 
+  /** 界面打开被外部取消（如登录插件拦截 InventoryOpenEvent）：安排稍后重试 */
+  void openBlocked(PageEntry entry) {
+    if (entry != visible || entry.state() != PageStateEnum.VISIBLE) {
+      return;
+    }
+    if (retryTarget == entry) {
+      return; // 这一页已经排了重试，不重复排
+    }
+    retryTarget = entry;
+    jlogger.debug("界面未能打开，稍后重试：玩家 %s 的 %s", playerName(), entry.describe());
+    ticker.scheduleLater(() -> {
+      if (retryTarget != entry) {
+        return; // 期间被别的重试取代，或被终止/挂起清掉了
+      }
+      retryTarget = null;
+      invokeRedisplay(entry);
+    }, OPEN_RETRY_TICKS);
+  }
+
   /** 把排队中的条目提到队头 */
   void toFront(PageEntry entry) {
     if (entry.state().terminal() || entry == visible) {
@@ -210,6 +238,7 @@ final class PlayerPages {
     visible = null;
     queue.clear();
     requests.clear();
+    retryTarget = null;
     for (PageEntry e : all) {
       detach(e, why);
     }
@@ -413,6 +442,9 @@ final class PlayerPages {
     if (visible == entry) {
       visible = null;
     }
+    if (retryTarget == entry) {
+      retryTarget = null;
+    }
     queue.remove(entry);
     requests.removeIf(p -> p.entry() == entry);
     try {
@@ -486,6 +518,17 @@ final class PlayerPages {
       entry.page().onResume(entry);
     } catch (Exception e) {
       jlogger.warning("页面 onResume 出错：%s", entry.describe(), e);
+    }
+  }
+
+  private void invokeRedisplay(PageEntry entry) {
+    if (entry.state() != PageStateEnum.VISIBLE) {
+      return;
+    }
+    try {
+      entry.page().onRedisplay(entry);
+    } catch (Exception e) {
+      jlogger.warning("页面 onRedisplay 出错：%s", entry.describe(), e);
     }
   }
 

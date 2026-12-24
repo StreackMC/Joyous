@@ -89,6 +89,16 @@ public interface IJoyousPage {
   }
 
   /**
+   * 界面被外部取消后重新显示（页面仍处于 {@link PageStateEnum#VISIBLE}）
+   * <p>
+   * 与 {@link #onResume} 不同：这不是「从挂起恢复」，只是把没能打开的界面再开一次，
+   * 不应重跑初始化或重置页面状态。默认委托给 {@link #onResume}。
+   */
+  default void onRedisplay(IPageContext ctx) {
+    onResume(ctx);
+  }
+
+  /**
    * 终止时调用（每个页面最多一次）
    * <p>
    * 这里是唯一允许做终止副作用的地方。被丢弃的 {@link PageStateEnum#PENDING} 页面不会触发它，

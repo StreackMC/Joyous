@@ -32,4 +32,14 @@ public interface IPageContext extends IPageHandle {
    * 仅对排队中的页面有意义；可见时是空操作。慎用——它会插到别人的前面。
    */
   void toFront();
+
+  /**
+   * 告诉仲裁器「这一页的界面没能真正打开」
+   * <p>
+   * 典型场景：玩家尚未通过登录插件的验证，{@code player.openInventory()} 触发的
+   * {@code InventoryOpenEvent} 被对方取消，玩家屏幕上什么都没有，但仲裁器仍以为本页在显示。
+   * 调用后仲裁器会保持本页为可见，并稍后调用 {@link IJoyousPage#onRedisplay} 重试打开界面，
+   * 直到成功或本页被结束。
+   */
+  void openBlocked();
 }
