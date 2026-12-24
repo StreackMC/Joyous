@@ -35,7 +35,7 @@ common:
     refused: "&c你未同意相关协议，无法继续游戏"
     link_prefix: "&e点击阅读："
     link_hover: "&7点击在浏览器中打开：%s"
-    reset_all: "&f已重置全部玩家的协议阅读状态，在线玩家已重新弹窗（%s 人）"
+    reset_all: "&f已重置全部玩家的协议阅读状态"
     reset_player: "&f已重置玩家 %s 的协议阅读状态"
     disabled: "&cpolicyhelper 未启用，或没有配置任何有效的协议条目"
     default_title: "阅读用户协议"

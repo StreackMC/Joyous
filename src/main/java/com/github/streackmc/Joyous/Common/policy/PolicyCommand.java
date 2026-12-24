@@ -1,9 +1,7 @@
 package com.github.streackmc.Joyous.Common.policy;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import com.github.streackmc.Joyous.Joyous;
@@ -55,12 +53,8 @@ public final class PolicyCommand {
       return 0;
     }
     PolicyHelper.resetAll();
-    List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
-    for (Player player : online) {
-      PolicyHelper.prompt(player);
-    }
     source.getSender().sendMessage(
-        Text.legacy(i18n.tr("common.policyhelper.reset_all", online.size())));
+        Text.legacy(i18n.tr("common.policyhelper.reset_all")));
     return 1;
   }
 
@@ -78,7 +72,6 @@ public final class PolicyCommand {
       return 0;
     }
     PolicyHelper.reset(target.getUniqueId());
-    PolicyHelper.prompt(target);
     ctx.getSource().getSender().sendMessage(
         Text.legacy(i18n.tr("common.policyhelper.reset_player", target.getName())));
     return 1;

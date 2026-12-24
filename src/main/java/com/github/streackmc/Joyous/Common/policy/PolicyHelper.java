@@ -14,9 +14,9 @@ import org.bukkit.entity.Player;
 
 import com.github.streackmc.Joyous.Common.CommonMain;
 import com.github.streackmc.Joyous.utils.i18n;
+import com.github.streackmc.Joyous.utils.jlogger;
 import com.github.streackmc.Joyous.utils.interact.PageArbiter;
 import com.github.streackmc.Joyous.utils.interact.PagePriorityEnum;
-import com.github.streackmc.Joyous.utils.jlogger;
 import com.github.streackmc.StreackLib.types.SConfig;
 
 /**
@@ -141,8 +141,7 @@ public final class PolicyHelper {
   /**
    * 给尚未同意的玩家弹出协议界面
    * <p>
-   * 用 {@link PagePriorityEnum#INSERT} 而不是 {@code INSTANT}：不打断玩家当前界面，
-   * 当前界面一结束就轮到协议框；若玩家当时没有界面则立刻显示。
+   * 由于法律要求，理论上任何其他页面都是我们提供的服务，因此在使用这些服务前必须先同意协议，使用 INSTANT 优先级保证弹窗在任何其他页面之上。
    * 已在栈中的同 key 页面会被 {@link PageArbiter} 去重，重复调用是安全的。
    */
   public static void prompt(@Nullable Player player) {
@@ -156,7 +155,7 @@ public final class PolicyHelper {
     if (entries.isEmpty()) {
       return;
     }
-    PageArbiter.get().open(player, new PolicyPage(entries, ui()), PagePriorityEnum.INSERT);
+    PageArbiter.get().open(player, new PolicyPage(entries, ui()), PagePriorityEnum.INSTANT);
   }
 
   // ──────────────────────────────────────────────
