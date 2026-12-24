@@ -49,6 +49,29 @@ ask:
   # 只有当显示名和 Neonaic 认的 Bot 名不一致时才需要填这里
   mention: ""
 
+## 玩家加入 / 退出消息推送
+# 走 chat.publish 发给 Neonaic，由 Neonaic 侧转发到其他聊天平台（如 chatsync 规则）
+# 隐身（vanished）玩家不推送，也不计入 %online%
+join-quit-push:
+  enabled: true
+  ## 发送者身份：以服务器自身身份发出，而不是加入/退出的玩家
+  sender:
+    # 固定 UUID，用于 Neonaic 侧名录与规则识别
+    uuid: "00000000-0000-0000-0000-000000000000"
+    # 在聊天平台展示的发送者名称
+    name: "服务器"
+  join:
+    enabled: true
+    ## 消息模板，可多条(列表)或单条(字符串)
+    # 占位符：%player% 玩家名 / %online% 在线可见人数 / %max% 最大人数
+    # 注意：模板不要以 Neonaic 命令前缀开头，也不要包含 @Bot，否则会被内核当作命令/提问处理
+    messages:
+      - "%player% 加入了服务器（当前在线 %online%/%max%）"
+  quit:
+    enabled: true
+    messages:
+      - "%player% 离开了服务器（当前在线 %online%/%max%）"
+
 ## Neonaic 如何与本插件通信（V3 仅支持 UDS）
 # 本插件创建并监听套接字，Neonaic 主动连接；断线由 Neonaic 重拨。
 connect:

@@ -1,5 +1,8 @@
 package com.github.streackmc.Joyous.Neonaic;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.github.streackmc.StreackLib.types.SConfig;
 
 /**
@@ -80,6 +83,51 @@ public class NeonaicConfig {
   /** 触发 Neonaic 的 @ 名；留空则依次取对端 Bot 名 / name / subname */
   public String askMention() {
     return conf.getString("ask.mention", "");
+  }
+
+  // ---- 玩家加入 / 退出推送 ----
+
+  /** 是否启用加入/退出推送（经 {@code chat.publish} 发给 Neonaic） */
+  public boolean joinQuitPushEnabled() {
+    return conf.getBoolean("join-quit-push.enabled", false);
+  }
+
+  /** 服务器自身身份的 UUID（以服务器身份发送时的 {@code sender.uuid}） */
+  public String joinQuitSenderUuid() {
+    String v = conf.getString("join-quit-push.sender.uuid", "");
+    return v == null || v.isBlank() ? "00000000-0000-0000-0000-000000000000" : v.trim();
+  }
+
+  /** 服务器自身身份的展示名（以服务器身份发送时的 {@code sender.name}） */
+  public String joinQuitSenderName() {
+    String v = conf.getString("join-quit-push.sender.name", "");
+    return v == null || v.isBlank() ? "服务器" : v.trim();
+  }
+
+  /** 某一类事件（{@code join} / {@code quit}）是否推送 */
+  public boolean joinQuitEventEnabled(String kind) {
+    return conf.getBoolean("join-quit-push." + kind + ".enabled", true);
+  }
+
+  /**
+   * 读取某一类事件的模板列表。
+   * <p>
+   * {@code messages} 可写成列表，也可写成单个字符串；空行会被忽略。
+   */
+  public List<String> joinQuitMessages(String kind) {
+    Object raw = conf.getSection("join-quit-push." + kind).get("messages");
+    List<String> out = new ArrayList<>();
+    if (raw instanceof List<?> list) {
+      for (Object row : list) {
+        if (row == null) continue;
+        String text = String.valueOf(row);
+        if (!text.isBlank()) out.add(text);
+      }
+    } else if (raw != null) {
+      String text = String.valueOf(raw);
+      if (!text.isBlank()) out.add(text);
+    }
+    return out;
   }
 
   // ---- 通信（UDS） ----

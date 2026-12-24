@@ -68,6 +68,33 @@ public class ChatBridge {
     publish(player, "@" + mention + " " + question, reply -> sendTo(player, reply));
   }
 
+  /**
+   * 以服务器自身身份向 Neonaic 推送一条消息（{@code chat.publish}）。
+   * <p>
+   * 与玩家聊天不同：{@code sender} 使用固定的服务器身份而非某个玩家，
+   * 不消费应答里的 {@code reply}，也不在本端 MC 渲染；是否转发到其他聊天平台
+   * 由 Neonaic 侧的规则（如 chatsync）决定。
+   */
+  public void pushAsServer(String senderUuid, String senderName, String text) {
+    if (text == null || text.isBlank()) return;
+    if (!bridge.udsReady()) return; // 未握手时直接丢弃；Neonaic 会自行重拨
+
+    Map<String, Object> payload = new LinkedHashMap<>();
+    Map<String, Object> sender = new LinkedHashMap<>();
+    sender.put("uuid", senderUuid);
+    sender.put("name", senderName);
+    payload.put("sender", sender);
+    payload.put("message", text);
+    payload.put("channel", "global");
+    payload.put("ts", System.currentTimeMillis());
+
+    bridge.chatPublish(payload).whenComplete((resp, err) -> {
+      if (err != null) {
+        jlogger.debug("[Neonaic] 服务器消息推送失败：%s", err.getLocalizedMessage());
+      }
+    });
+  }
+
   /** 发出 {@code chat.publish}，应答文本交给 {@code replySink} 渲染 */
   private void publish(Player player, String text, Consumer<String> replySink) {
     if (!bridge.udsReady()) return; // 未握手时直接丢弃；Neonaic 会自行重拨

@@ -98,9 +98,9 @@ public class WebStatusAPI extends JStatusApiSubhandler {
           // 过滤隐身玩家
           for (MetadataValue meta : player.getMetadata("vanished")) {
             if (meta.asBoolean())
-              return true;
+              return false;
           }
-          return false;
+          return true;
         })
         .collect(java.util.stream.Collectors.toList());
     // 现在的数据就只有非隐身玩家

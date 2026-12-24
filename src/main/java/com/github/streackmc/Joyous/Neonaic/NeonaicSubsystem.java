@@ -17,6 +17,8 @@ import com.github.streackmc.Joyous.Neonaic.bridge.NeonaicBridge;
 import com.github.streackmc.Joyous.Neonaic.chat.AskCommand;
 import com.github.streackmc.Joyous.Neonaic.chat.ChatBridge;
 import com.github.streackmc.Joyous.Neonaic.chat.ChatListener;
+import com.github.streackmc.Joyous.Neonaic.chat.JoinQuitPush;
+import com.github.streackmc.Joyous.Neonaic.chat.JoinQuitPushListener;
 import com.github.streackmc.Joyous.utils.jlogger;
 import com.github.streackmc.Joyous.utils.model_abstract.JoyousModel;
 import com.github.streackmc.StreackLib.types.SConfig;
@@ -92,8 +94,10 @@ public class NeonaicSubsystem extends JoyousModel {
     this.chatBridge = new ChatBridge(config, bridge, this::resolvedName, this::resolvedSubname);
     this.chatListener = new ChatListener(chatBridge);
 
-    // 5. 监听聊天
+    // 5. 监听聊天与加入/退出推送
     Bukkit.getPluginManager().registerEvents(chatListener, Joyous.plugin);
+    Bukkit.getPluginManager().registerEvents(
+        new JoinQuitPushListener(new JoinQuitPush(this)), Joyous.plugin);
 
     // 6. 占位符
     this.phapi = new NeonaicPHAPI(this::resolvedName, this::resolvedSubname);
@@ -246,6 +250,9 @@ public class NeonaicSubsystem extends JoyousModel {
       lines.add("&7· 对端：&c未连接");
     }
     lines.add("&7· Bot 名：&f" + resolvedName() + " &7副名：&f" + resolvedSubname());
+    if (config.joinQuitPushEnabled()) {
+      lines.add("&7· 加入/退出推送：&a开 &7(发送者：&f" + config.joinQuitSenderName() + "&7)");
+    }
     if (config.askEnabled()) {
       String mention = askMention();
       lines.add("&7· 私聊提问：&f/" + config.askCommand() + " &7(@ 名：&f"
