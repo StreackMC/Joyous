@@ -14,7 +14,7 @@ import com.github.streackmc.Joyous.Joyous;
  * <p>
  * 只负责触发，不判断是否已同意——{@link PolicyHelper#prompt(Player)} 里会查。
  * 延后 1 tick 是为了让其它「加入时开界面」的插件先执行，协议框通过
- * {@code INSERT} 排到玩家当前界面之后，不会互相打架。
+ * {@code INSTANT} 保证弹在任何已有界面之上，不会互相打架。
  *
  * @author Neonai
  * @author kdxiaoyi
