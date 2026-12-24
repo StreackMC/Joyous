@@ -57,6 +57,55 @@ using-prevent:
 invcraft-limiter: true
 
 # ===========================
+# 交互增强
+# ===========================
+
+## 用户协议等法律信息的交互
+# 使用 /updatepolicy 命令可以重置玩家的阅读状态，适合「更新协议而单独告知」
+policyhelper:
+  enabled: true
+  items:
+    -
+      ## 按钮悬浮框
+      lore:
+        - "用户协议"
+        - "&7点击以阅读"
+      ## 协议链接
+      url: "https://example.com/legal/tos/"
+      ## 按钮图标
+      icon: "command_block"
+      ## 是否显示附魔光效，省略为 false
+      enchantment_glint: false
+    -
+      lore:
+        - "隐私政策"
+        - "&7点击以阅读"
+      url: "https://example.com/legal/privacy/"
+      icon: "repeating_command_block"
+  ui:
+    ## 弹窗的顶端标题
+    title: "阅读用户协议"
+    ## 弹窗第一行的标题按钮，点击无反应
+    titlebtn:
+      icon: "book"
+      lore:
+        - "你需要阅读并同意以下法律信息以继续"
+      enchantment_glint: false
+    ## 确认按钮
+    confirm:
+      icon: "green_wool"
+      lore:
+        - "同意"
+      enchantment_glint: false
+    ## 取消按钮
+    cancel:
+      icon: "red_wool"
+      lore:
+        - "不同意"
+      enchantment_glint: false
+
+
+# ===========================
 # 一些修复
 # ===========================
 

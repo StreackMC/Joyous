@@ -10,6 +10,8 @@ import com.github.streackmc.Joyous.Joyous.PermDef;
 import com.github.streackmc.Joyous.Common.limiter.InvCraftListener;
 import com.github.streackmc.Joyous.Common.limiter.NbtCustomData;
 import com.github.streackmc.Joyous.Common.limiter.UsingPreventListener;
+import com.github.streackmc.Joyous.Common.policy.PolicyHelper;
+import com.github.streackmc.Joyous.Common.policy.PolicyListener;
 import com.github.streackmc.Joyous.utils.jlogger;
 import com.github.streackmc.Joyous.utils.model_abstract.JoyousModel;
 import com.github.streackmc.StreackLib.types.SConfig;
@@ -26,6 +28,8 @@ public class CommonMain extends JoyousModel {
 
   public static final class NAMES {
     public static final String CONF_FILE = "models/Common.yml";
+    /** 协议阅读状态存档（已同意的玩家 UUID 列表） */
+    public static final String POLICY_FILE = "models/Common/policyhelper.yml";
     public static final String CMD_PERMISSION_PREFIX = "joyous.commands.common.";
     public static final String PERMISSION_PREFIX = "joyous.common.";
 
@@ -64,8 +68,13 @@ public class CommonMain extends JoyousModel {
     // 注册事件监听
     // · InvCraftListener：背包 2x2 合成的权限限制
     // · UsingPreventListener：按 custom_data 拦截物品放进工作方块 / 参与合成
+    // · PolicyListener：玩家上线时弹出用户协议阅读框
     Bukkit.getPluginManager().registerEvents(new InvCraftListener(), Joyous.plugin);
     Bukkit.getPluginManager().registerEvents(new UsingPreventListener(), Joyous.plugin);
+    Bukkit.getPluginManager().registerEvents(new PolicyListener(), Joyous.plugin);
+
+    // 协议阅读状态存档
+    PolicyHelper.init(Joyous.dataPath.toPath().resolve(NAMES.POLICY_FILE));
 
     // 说明 custom_data 的读取能力：装了 NBTAPI 才能看到 custom_data 顶层键
     jlogger.info("custom_data 读取模式：%s",

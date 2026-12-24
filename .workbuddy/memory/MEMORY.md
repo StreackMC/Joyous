@@ -52,6 +52,7 @@
    - 粗筛（prefilter）期间**拒绝放入**：checkPlaceAllowed 读搜索任务的 prefilterDone（`taskKey = sessionKey#uuid`），否则物品被占位玻璃盖住、还顺手记成「已揭开」
 10. JSell 见专节
 11. JRedeem 兑换码 `/jredeem`(别名 cdk)：数据 `models/CDKs.json`（数组），奖励结构同 Entroprix（cmd+item，复用 `Entroprix.RewardItem`），**无进度弹窗、无搜索弹窗、直接发放**；口令大小写不敏感，规则=非空白/非控制符/≤64，未指定时生成全大写 UUID v4；兑换**先扣次数+写记录落库成功再发放**（宁可少发不重复），失败两者一起回滚；**每人限次以 `records`（UUID→count/first/last，JSON 里一人一行）为唯一判据**，`has_fulfill` 只是总数代替不了它（`max_per_player` 默认 1、<0 不限；`/jredeem records|reset|setper`，reset 按本地名字或 UUID 查、不动 has_fulfill）；载入失败（含顶层非数组）标记 loadFailed 并**拒绝写入**，防止空表覆盖损坏文件；`expires<=0` 永久、`max_fulfill<0` 不限
+12. Common：`limiter/`（invcraft 显式缺失权限禁背包 2x2；using-prevent 按 custom_data 拦截工作方块/合成，`NbtCustomData` 隔离 Item-NBT-API+PDC 降级）；`policy/` policyhelper 用户协议弹窗：`policyhelper.items[]/ui`（**lore 第一行=显示名，其余=Lore**），join 未同意→INSERT 弹 `PolicyPage`（同意写 `models/Common/policyhelper.yml` 的 `accepted.<uuid>`；不同意/ESC 直接 kick；点条目发 `ClickEvent.openUrl` 聊天链接），`/updatepolicy [player]` 重置（无参清空全部+在线重弹）
 
 ## JSell 要点
 - 命令 /jsell(gui|hand|inv|all)、/jsellworth、/jsellset；权限 joyous.commands.jsell*、joyous.jsell.admin、joyous.jsell.group.<组>.{sellable,viewable}（默认 true，动态注册，兼定价门槛）

@@ -8,6 +8,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent.Reason;
 
 import com.github.streackmc.Joyous.Joyous;
 import com.github.streackmc.Joyous.Joyous.PermDef;
+import com.github.streackmc.Joyous.Common.policy.PolicyCommand;
 import com.github.streackmc.Joyous.utils.i18n;
 import com.github.streackmc.StreackLib.types.SConfig;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -63,5 +64,7 @@ public class CommonCmd {
                   }))
           .build(), "关闭正在打开的容器或背包界面", List.of());
     }
+
+    PolicyCommand.register();
   }
 }

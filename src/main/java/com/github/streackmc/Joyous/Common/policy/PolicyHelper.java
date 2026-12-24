@@ -1,0 +1,234 @@
+package com.github.streackmc.Joyous.Common.policy;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+import com.github.streackmc.Joyous.Common.CommonMain;
+import com.github.streackmc.Joyous.utils.i18n;
+import com.github.streackmc.Joyous.utils.interact.PageArbiter;
+import com.github.streackmc.Joyous.utils.interact.PagePriorityEnum;
+import com.github.streackmc.Joyous.utils.jlogger;
+import com.github.streackmc.StreackLib.types.SConfig;
+
+/**
+ * 用户协议等法律信息的交互入口
+ * <p>
+ * 配置在 {@code models/Common.yml} 的 {@code policyhelper} 段。玩家上线时若尚未同意，
+ * 弹出一个箱子界面：第一行是标题按钮，中间是可点击阅读的协议链接，最后一行是同意 / 不同意。
+ * 点击链接会在聊天栏发一条可点击的链接（浏览器打开）；点「同意」记录阅读状态并继续游戏，
+ * 点「不同意」或直接关闭界面则会被请出服务器。
+ * <p>
+ * 阅读状态由 {@link PolicyStore} 保存在 {@code models/Common/policyhelper.yml}，
+ * 管理员可用 {@code /updatepolicy} 重置。
+ *
+ * @author Neonai
+ * @author kdxiaoyi
+ * @since 0.4.3
+ */
+public final class PolicyHelper {
+
+  private PolicyHelper() {
+  }
+
+  // ──────────────────────────────────────────────
+  // 配置读取
+  // ──────────────────────────────────────────────
+
+  /** 初始化阅读状态存储；模块启用时调用一次 */
+  public static void init(java.nio.file.Path file) {
+    PolicyStore.init(file);
+  }
+
+  @Nullable
+  private static SConfig conf() {
+    return CommonMain.conf;
+  }
+
+  /** 功能总开关；配置段缺失视为关闭 */
+  public static boolean enabled() {
+    SConfig conf = conf();
+    return conf != null && conf.getBoolean("policyhelper.enabled", false);
+  }
+
+  /**
+   * 读取协议条目列表
+   * <p>
+   * 每次现算，配置自动重载后立即生效。链接无效或缺失的条目会被跳过并记日志。
+   */
+  public static List<PolicyEntry> entries() {
+    SConfig conf = conf();
+    if (conf == null) {
+      return List.of();
+    }
+    Object raw = conf.getSection("policyhelper").get("items");
+    if (!(raw instanceof List<?> list)) {
+      return List.of();
+    }
+    List<PolicyEntry> out = new ArrayList<>(list.size());
+    for (Object row : list) {
+      if (!(row instanceof Map<?, ?> map)) {
+        continue;
+      }
+      String url = text(map.get("url"));
+      if (url == null || !isWebUrl(url)) {
+        jlogger.warn("policyhelper 跳过一条无效协议链接：%s", String.valueOf(url));
+        continue;
+      }
+      Material icon = material(map.get("icon"), Material.PAPER, "policyhelper.items[].icon");
+      List<String> lore = lines(map.get("lore"));
+      boolean glint = bool(map.get("enchantment_glint"));
+      out.add(new PolicyEntry(icon, lore, url, glint));
+    }
+    return out;
+  }
+
+  /** 弹窗外形（标题与三个按钮） */
+  public static PolicyUi ui() {
+    SConfig conf = conf();
+    String title = conf == null ? null : text(conf.getSection("policyhelper.ui").get("title"));
+    if (title == null) {
+      title = i18n.tr("common.policyhelper.default_title");
+    }
+    PolicyUi.Button titleButton = button(conf, "policyhelper.ui.titlebtn", Material.BOOK,
+        i18n.tr("common.policyhelper.default_title_lore"), false);
+    PolicyUi.Button confirm = button(conf, "policyhelper.ui.confirm", Material.GREEN_WOOL,
+        i18n.tr("common.policyhelper.default_confirm"), false);
+    PolicyUi.Button cancel = button(conf, "policyhelper.ui.cancel", Material.RED_WOOL,
+        i18n.tr("common.policyhelper.default_cancel"), false);
+    return new PolicyUi(title, titleButton, confirm, cancel);
+  }
+
+  /** 功能启用且至少有一条有效协议时才算可用 */
+  public static boolean available() {
+    return enabled() && !entries().isEmpty();
+  }
+
+  // ──────────────────────────────────────────────
+  // 阅读状态
+  // ──────────────────────────────────────────────
+
+  static boolean isAccepted(UUID playerId) {
+    return PolicyStore.isAccepted(playerId);
+  }
+
+  static void markAccepted(UUID playerId) {
+    PolicyStore.accept(playerId);
+  }
+
+  /** 重置所有玩家的阅读状态（含离线玩家；离线者下次上线时重新弹窗） */
+  static void resetAll() {
+    PolicyStore.resetAll();
+  }
+
+  /** 重置某个玩家的阅读状态 */
+  static void reset(UUID playerId) {
+    PolicyStore.reset(playerId);
+  }
+
+  // ──────────────────────────────────────────────
+  // 弹窗
+  // ──────────────────────────────────────────────
+
+  /**
+   * 给尚未同意的玩家弹出协议界面
+   * <p>
+   * 用 {@link PagePriorityEnum#INSERT} 而不是 {@code INSTANT}：不打断玩家当前界面，
+   * 当前界面一结束就轮到协议框；若玩家当时没有界面则立刻显示。
+   * 已在栈中的同 key 页面会被 {@link PageArbiter} 去重，重复调用是安全的。
+   */
+  public static void prompt(@Nullable Player player) {
+    if (player == null || !player.isOnline() || !enabled()) {
+      return;
+    }
+    if (isAccepted(player.getUniqueId())) {
+      return;
+    }
+    List<PolicyEntry> entries = entries();
+    if (entries.isEmpty()) {
+      return;
+    }
+    PageArbiter.get().open(player, new PolicyPage(entries, ui()), PagePriorityEnum.INSERT);
+  }
+
+  // ──────────────────────────────────────────────
+  // 解析工具
+  // ──────────────────────────────────────────────
+
+  private static PolicyUi.Button button(@Nullable SConfig conf, String path, Material defIcon,
+      String defName, boolean defGlint) {
+    Map<String, Object> map = conf == null ? Map.of() : conf.getSection(path);
+    Material icon = material(map.get("icon"), defIcon, path + ".icon");
+    List<String> lore = new ArrayList<>(lines(map.get("lore")));
+    if (lore.isEmpty()) {
+      lore.add(defName);
+    }
+    boolean glint = map.containsKey("enchantment_glint") ? bool(map.get("enchantment_glint")) : defGlint;
+    return new PolicyUi.Button(icon, lore, glint);
+  }
+
+  @Nullable
+  private static String text(@Nullable Object value) {
+    if (value == null) {
+      return null;
+    }
+    String raw = String.valueOf(value).trim();
+    return raw.isEmpty() ? null : raw;
+  }
+
+  private static List<String> lines(@Nullable Object value) {
+    if (value instanceof List<?> list) {
+      List<String> out = new ArrayList<>(list.size());
+      for (Object row : list) {
+        if (row != null) {
+          out.add(String.valueOf(row));
+        }
+      }
+      return out;
+    }
+    String single = text(value);
+    return single == null ? List.of() : List.of(single);
+  }
+
+  private static boolean bool(@Nullable Object value) {
+    if (value instanceof Boolean b) {
+      return b;
+    }
+    return value != null && Boolean.parseBoolean(String.valueOf(value).trim());
+  }
+
+  private static Material material(@Nullable Object value, Material fallback, String where) {
+    String name = text(value);
+    if (name == null) {
+      return fallback;
+    }
+    Material found = Material.matchMaterial(name);
+    if (found == null) {
+      jlogger.warn("policyhelper %s 的材质 [%s] 无效，已改用 %s", where, name, fallback.name());
+      return fallback;
+    }
+    return found;
+  }
+
+  /** 只接受带主机名的 http / https 链接，避免 {@code ClickEvent.openUrl} 收到怪东西 */
+  private static boolean isWebUrl(String raw) {
+    try {
+      URI uri = new URI(raw);
+      String scheme = uri.getScheme();
+      if (scheme == null || uri.getHost() == null) {
+        return false;
+      }
+      return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+    } catch (URISyntaxException e) {
+      return false;
+    }
+  }
+}
