@@ -259,9 +259,8 @@ public final class PolicyPage extends AbstractGuiPage {
               () -> PolicyHelper.prompt(player), PolicyHelper.linkReopenTicks());
           return;
         }
-        // 直接按 ESC 关掉界面与点击「不同意」同义：没有同意就不能继续游戏
-        resolved = true;
-        player.kick(Text.legacy(i18n.tr("common.policyhelper.refused")));
+        // 直接按 ESC 关掉界面则重新弹窗
+        Bukkit.getScheduler().runTask(Joyous.plugin, () -> PolicyHelper.prompt(player));
       }
       case REPLACED -> {
         // 被别的页面用一个更强制的优先度顶掉：下一 tick 再排一次，直到玩家作出选择

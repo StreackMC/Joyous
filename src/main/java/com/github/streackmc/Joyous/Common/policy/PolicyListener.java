@@ -8,6 +8,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 import com.github.streackmc.Joyous.Joyous;
+import com.github.streackmc.Joyous.Common.CommonMain;
 
 /**
  * 玩家上线时检查协议阅读状态
@@ -28,6 +29,9 @@ public final class PolicyListener implements Listener {
       return;
     }
     Player player = event.getPlayer();
-    Bukkit.getScheduler().runTaskLater(Joyous.plugin, () -> PolicyHelper.prompt(player), 1L);
+    Bukkit.getScheduler().runTaskLater(
+      Joyous.plugin, () -> PolicyHelper.prompt(player),
+      CommonMain.conf.getLong("policyhelper.retry-every", 600L)
+    );
   }
 }
