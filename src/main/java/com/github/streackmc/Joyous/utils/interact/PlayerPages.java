@@ -104,14 +104,13 @@ final class PlayerPages {
   /**
    * 提交一个页面
    * <p>
-   * 相同玩家下 {@code (key, purpose)} 已在显示或排队时视为重复，直接返回既有句柄。
+   * 相同玩家下 {@code (key, purpose)} 已在显示或排队时视为重复，返回既有句柄；但去重只合并「页面」，
+   * 不吞掉本次的优先度——排队中的页面会按新优先度提升（见 {@link #reoffer}）。
    */
   IPageHandle open(IJoyousPage page, PagePriorityEnum priority) {
     PageEntry existing = find(page.key(), page.purpose());
     if (existing != null) {
-      jlogger.debug("页面已在栈中，忽略重复请求：玩家 %s 的 %s（优先度 %s）",
-          playerName(), existing.describe(), priority);
-      return existing;
+      return reoffer(existing, priority);
     }
 
     PageEntry entry = new PageEntry(this, player, page, System.currentTimeMillis(), ++sequence);
@@ -123,6 +122,85 @@ final class PlayerPages {
     }
     requestDrain();
     return entry;
+  }
+
+  /**
+   * 重复提交已在栈中的页面：只保留同一个页面实例，但按本次优先度提升其位置
+   * <p>
+   * <ul>
+   *   <li>已显示：无事可做，忽略。</li>
+   *   <li>排队中（含刚提交、尚未 apply 的请求）：{@code INSTANT}/{@code REPLACE} 把它拉到前台，
+   *       与直接 open 新页一样先在主线程同步处置当前页；{@code INSERT} 提到队头；{@code NORMAL} 不降级。</li>
+   *   <li>已经以 {@code INSTANT}/{@code REPLACE} 等待 apply 的条目不再改动：对当前页的处置已经发生，
+   *       改优先度反而会留下语义不一致的挂起页。</li>
+   * </ul>
+   * 注意：重复请求传入的新 page 实例不会被采用，返回的仍是既有条目。
+   */
+  private IPageHandle reoffer(PageEntry existing, PagePriorityEnum priority) {
+    if (existing == visible) {
+      jlogger.debug("页面已在显示，忽略重复请求：玩家 %s 的 %s（优先度 %s）",
+          playerName(), existing.describe(), priority);
+      return existing;
+    }
+
+    Pending pending = pendingOf(existing);
+    if (pending != null) {
+      if (priority == PagePriorityEnum.NORMAL
+          || priority == pending.priority()
+          || pending.priority().immediate()) {
+        jlogger.debug("页面已在待处理队列，忽略重复请求：玩家 %s 的 %s（请求 %s，当前 %s）",
+            playerName(), existing.describe(), priority, pending.priority());
+        return existing;
+      }
+      replacePending(existing, priority);
+      jlogger.debug("页面优先度提升：玩家 %s 的 %s %s → %s",
+          playerName(), existing.describe(), pending.priority(), priority);
+    } else if (priority == PagePriorityEnum.NORMAL) {
+      // 已在 queue：不把它从当前位置降级
+      jlogger.debug("页面已在队列，忽略重复请求：玩家 %s 的 %s（优先度 %s）",
+          playerName(), existing.describe(), priority);
+      return existing;
+    } else if (priority == PagePriorityEnum.INSERT) {
+      if (queue.remove(existing)) {
+        queue.addFirst(existing);
+        jlogger.debug("页面优先度提升：玩家 %s 的 %s 提到队头", playerName(), existing.describe());
+      }
+      requestDrain();
+      return existing;
+    } else {
+      // 队列中的页面被 INSTANT/REPLACE 重新请求：移出队列，作为立即请求重新提交
+      queue.remove(existing);
+      requests.addLast(new Pending(existing, priority));
+      jlogger.debug("页面优先度提升：玩家 %s 的 %s 从队列提升为 %s",
+          playerName(), existing.describe(), priority);
+    }
+
+    // 与直接 open 新页保持一致：立即类请求在主线程同步处置当前可见页
+    if (priority.immediate() && !draining && visible != null && primaryThread.getAsBoolean()) {
+      retireVisible(priority, existing);
+    }
+    requestDrain();
+    return existing;
+  }
+
+  @Nullable
+  private Pending pendingOf(PageEntry entry) {
+    for (Pending p : requests) {
+      if (p.entry() == entry) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  /** 替换待处理请求的优先度，保持它在队列中的相对位置 */
+  private void replacePending(PageEntry entry, PagePriorityEnum priority) {
+    List<Pending> rebuilt = new ArrayList<>(requests.size());
+    for (Pending p : requests) {
+      rebuilt.add(p.entry() == entry ? new Pending(entry, priority) : p);
+    }
+    requests.clear();
+    requests.addAll(rebuilt);
   }
 
   /**

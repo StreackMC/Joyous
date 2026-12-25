@@ -55,7 +55,9 @@ import com.github.streackmc.Joyous.utils.jlogger;
  *       先显示的可能只活 0 帧，但钩子照常成对执行。不做静默合并——那会让钩子配对不可预测。</li>
  *   <li><b>重入</b>：转移过程中再次 {@link #open} 只入待办，当前转移收尾后处理；
  *       单轮最多 32 次转移，超出则丢弃剩余并告警。</li>
- *   <li><b>去重</b>：同一玩家下 {@code (key, purpose)} 相同即视为重复，忽略新请求并返回既有句柄。</li>
+ *   <li><b>去重</b>：同一玩家下 {@code (key, purpose)} 相同即视为重复，返回既有句柄、不新建条目；
+ *       但重复请求的优先度不会丢失——已显示则忽略，排队中的页面按新优先度提升
+ *       （{@code INSTANT}/{@code REPLACE} 拉到前台，{@code INSERT} 提到队头，{@code NORMAL} 不降级）。</li>
  *   <li><b>不可保留</b>：{@code INSTANT} 遇到 {@link IJoyousPage#keepable()} 为 false 的当前页时
  *       降级为 {@code REPLACE}，只写日志（含玩家与双方页面的 key/purpose），不打扰玩家。</li>
  * </ul>
