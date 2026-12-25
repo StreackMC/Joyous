@@ -4,6 +4,7 @@ import javax.annotation.Nullable;
 
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 
 import com.github.streackmc.Joyous.utils.interact.DetachReasonEnum;
