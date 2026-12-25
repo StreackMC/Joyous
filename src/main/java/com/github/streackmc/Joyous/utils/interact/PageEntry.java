@@ -126,9 +126,4 @@ final class PageEntry implements IPageContext {
   public void toFront() {
     owner.toFront(this);
   }
-
-  @Override
-  public void openBlocked() {
-    owner.openBlocked(this);
-  }
 }

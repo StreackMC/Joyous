@@ -39,8 +39,10 @@ import net.kyori.adventure.text.format.TextDecoration;
  * </pre>
  * 点协议条目会先关闭界面，再在聊天栏发一条可点击的链接（浏览器打开），
  * 并在稍后自动重新弹出协议界面——聊天栏在箱子界面打开时会被挡住，所以必须先让界面退场；
- * 点「同意」记录阅读状态并继续游戏；点「不同意」或直接关闭界面则踢出服务器
- * （「需要同意才能继续」，不能靠 ESC 绕过）。
+ * 点「同意」记录阅读状态并继续游戏；点「不同意」踢出服务器；直接关闭界面（ESC）视作尚未确认，
+ * 下一 tick 重新弹窗（「需要同意才能继续」，不能靠 ESC 绕过）。
+ * 进服瞬间界面若被登录插件拦截（如 AuthMe 对未登录玩家取消 {@code InventoryOpenEvent}），
+ * 收起本次弹窗并在玩家登录后第一次移动时补弹。
  *
  * @author Neonai
  * @author kdxiaoyi
@@ -64,6 +66,8 @@ public final class PolicyPage extends AbstractGuiPage {
   private boolean resolved;
   /** 是否为了给聊天栏让位而主动关闭（此时关闭不算「拒绝」，稍后会重新弹窗） */
   private boolean viewingLink;
+  /** 界面是否被外部取消而根本没打开（如登录插件拦截未登录玩家）：待玩家移动后补弹，不计为拒绝 */
+  private boolean openCancelled;
 
   PolicyPage(List<PolicyEntry> entries, PolicyUi ui) {
     this.entries = List.copyOf(entries);
@@ -242,6 +246,14 @@ public final class PolicyPage extends AbstractGuiPage {
   // ──────────────────────────────────────────────
 
   @Override
+  public void onOpenCancelled(IPageContext ctx) {
+    // 界面被登录插件拦下（玩家还没登录）：屏幕上什么都没出现，不算拒绝，也不立刻重试挡聊天栏；
+    // 收起本页，等玩家完成登录并第一次移动后由 PolicyListener 补弹
+    openCancelled = true;
+    ctx.close();
+  }
+
+  @Override
   public void onDetach(IPageContext ctx, DetachReasonEnum why) {
     super.onDetach(ctx, why);
     if (resolved) {
@@ -249,6 +261,10 @@ public final class PolicyPage extends AbstractGuiPage {
     }
     Player player = ctx.player();
     if (player == null || !player.isOnline()) {
+      return;
+    }
+    if (openCancelled) {
+      PolicyHelper.awaitMove(player);
       return;
     }
     switch (why) {

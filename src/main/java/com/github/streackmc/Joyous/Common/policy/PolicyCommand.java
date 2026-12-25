@@ -24,7 +24,7 @@ import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSele
  * /updatepolicy &lt;player&gt;   只重置指定玩家的阅读状态（仅在线玩家）
  * </pre>
  * 适合「协议内容更新了，让所有玩家重新看一遍」。重置只改存储、不主动弹窗；
- * 协议检查只在玩家上线时进行，在线玩家下次上线才会重新弹窗。
+ * 尚未同意的玩家会在下次上线时重新检查。
  *
  * @author Neonai
  * @author kdxiaoyi

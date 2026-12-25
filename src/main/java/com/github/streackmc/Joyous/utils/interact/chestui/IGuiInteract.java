@@ -64,6 +64,17 @@ public interface IGuiInteract extends IJoyousPage {
   }
 
   /**
+   * 界面没能真正打开
+   * <p>
+   * 打开事件被其它插件取消（例如登录插件拦截未登录玩家的 {@code InventoryOpenEvent}），
+   * 或打开后玩家当前顶栏不是本界面。此时玩家屏幕上什么都没有，但仲裁器仍认为页面在显示；
+   * 默认按页面关闭处理，让仲裁器回收这一页，避免留下永远看不到的僵尸页。
+   */
+  default void onOpenCancelled(IPageContext ctx) {
+    ctx.close();
+  }
+
+  /**
    * 当前这份界面
    * <p>
    * 用来判断「关闭事件是不是我自己关的」。由 {@link AbstractGuiPage} 维护；

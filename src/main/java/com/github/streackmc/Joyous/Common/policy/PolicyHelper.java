@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 
@@ -24,9 +25,10 @@ import com.github.streackmc.StreackLib.types.SConfig;
  * <p>
  * 配置在 {@code models/Common.yml} 的 {@code policyhelper} 段。玩家上线时若尚未同意，
  * 弹出一个箱子界面：第一行是标题按钮，中间是可点击阅读的协议链接，最后一行是同意 / 不同意。
+ * 若上线瞬间界面被登录插件拦截（未登录玩家不能弹窗，会挡住聊天栏），则在玩家完成登录后
+ * 第一次移动时补弹。
  * 点击链接会先关闭界面，再在聊天栏发一条可点击的链接（浏览器打开）并稍后自动重新弹窗；
- * 点「同意」记录阅读状态并继续游戏，
- * 点「不同意」或直接关闭界面则会被请出服务器。
+ * 点「同意」记录阅读状态并继续游戏；点「不同意」会被请出服务器，直接关闭界面则重新弹窗。
  * <p>
  * 阅读状态由 {@link PolicyStore} 保存在 {@code models/Common/policyhelper.yml}，
  * 管理员可用 {@code /updatepolicy} 重置。
@@ -161,6 +163,66 @@ public final class PolicyHelper {
   }
 
   // ──────────────────────────────────────────────
+  // 等待「登录完成后的首次移动」再弹窗
+  // ──────────────────────────────────────────────
+
+  /** 弹窗被外部取消后，至少隔多久才在下次移动时重试（毫秒） */
+  private static final long RETRY_COOLDOWN_MS = 1000L;
+
+  /** 等待「移动后补弹」的玩家 → 上次弹窗被取消的时刻 */
+  private static final Map<UUID, Long> AWAITING_MOVE = new ConcurrentHashMap<>();
+
+  /** 是否有玩家在等待「移动后补弹」；移动事件先查这个，空集合时为 O(1) 快速返回 */
+  public static boolean hasAwaitingMove() {
+    return !AWAITING_MOVE.isEmpty();
+  }
+
+  /** 该玩家是否在等待「移动后补弹」 */
+  public static boolean isAwaitingMove(UUID playerId) {
+    return AWAITING_MOVE.containsKey(playerId);
+  }
+
+  /**
+   * 登记一个等待「移动后补弹」的玩家
+   * <p>
+   * 进服瞬间的弹窗被登录插件拦截时用：此时玩家还没登录（界面也会挡聊天栏，没法输入 /login），
+   * 等完成登录后第一次真正移动再补弹。
+   */
+  public static void awaitMove(@Nullable Player player) {
+    if (player == null || !unresolved(player) || entries().isEmpty()) {
+      return;
+    }
+    AWAITING_MOVE.put(player.getUniqueId(), System.currentTimeMillis());
+  }
+
+  /**
+   * 玩家移动时调用：若他正在等待补弹且已过冷却，就弹窗
+   * <p>
+   * 弹窗若再次被取消，{@link PolicyPage} 会重新登记，冷却避免未登录时每个移动包都撞一次打开事件。
+   */
+  public static void promptOnMove(Player player) {
+    UUID id = player.getUniqueId();
+    Long blockedAt = AWAITING_MOVE.get(id);
+    if (blockedAt == null || System.currentTimeMillis() - blockedAt < RETRY_COOLDOWN_MS) {
+      return;
+    }
+    AWAITING_MOVE.remove(id);
+    prompt(player);
+  }
+
+  /** 玩家退出：清掉等待登记 */
+  public static void forget(UUID playerId) {
+    if (!AWAITING_MOVE.isEmpty()) {
+      AWAITING_MOVE.remove(playerId);
+    }
+  }
+
+  /** 在线、功能开启且尚未同意 */
+  private static boolean unresolved(Player player) {
+    return player.isOnline() && enabled() && !isAccepted(player.getUniqueId());
+  }
+
+  // ──────────────────────────────────────────────
   // 弹窗
   // ──────────────────────────────────────────────
 
@@ -171,10 +233,7 @@ public final class PolicyHelper {
    * 已在栈中的同 key 页面会被 {@link PageArbiter} 去重，重复调用是安全的。
    */
   public static void prompt(@Nullable Player player) {
-    if (player == null || !player.isOnline() || !enabled()) {
-      return;
-    }
-    if (isAccepted(player.getUniqueId())) {
+    if (player == null || !unresolved(player)) {
       return;
     }
     List<PolicyEntry> entries = entries();

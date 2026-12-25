@@ -45,12 +45,6 @@ public abstract class AbstractGuiPage implements IGuiInteract {
     openView(ctx);
   }
 
-  /** 只把界面重新打开，不触发子类 {@link #onResume} 里的状态初始化 */
-  @Override
-  public void onRedisplay(IPageContext ctx) {
-    openView(ctx);
-  }
-
   @Override
   public void onSuspend(IPageContext ctx) {
     closeView();
@@ -102,8 +96,8 @@ public abstract class AbstractGuiPage implements IGuiInteract {
     InventoryView opened = player.openInventory(view);
     if (opened == null || player.getOpenInventory().getTopInventory() != view) {
       // 打开被外部取消（例如登录插件拦截未登录玩家的 InventoryOpenEvent）：
-      // 玩家屏幕上没有界面，但仲裁器仍认为本页在显示，必须让它稍后重试
-      ctx.openBlocked();
+      // 玩家屏幕上没有界面，交给页面自行收尾，别留下看不见的僵尸页
+      onOpenCancelled(ctx);
     }
   }
 
